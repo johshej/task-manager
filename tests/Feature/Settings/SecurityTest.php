@@ -25,6 +25,17 @@ test('security settings page can be rendered', function () {
         ->assertSee('Enable 2FA');
 });
 
+test('settings menu labels the security page as Security and Access', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('security.edit'))
+        ->assertOk()
+        ->assertSee('Security and Access')
+        ->assertSee('API tokens');
+});
+
 test('security settings page requires password confirmation when enabled', function () {
     $user = User::factory()->create();
 
