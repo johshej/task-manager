@@ -27,12 +27,21 @@ class FeatureObserver
 
         $old = array_intersect_key($feature->getOriginal(), $dirty);
 
-        $this->record($feature, HistoryAction::Updated, $old, $dirty);
+        $this->record($feature, $this->resolveAction($dirty), $old, $dirty);
     }
 
     public function deleting(Feature $feature): void
     {
         $this->record($feature, HistoryAction::Deleted, $feature->getOriginal(), null);
+    }
+
+    private function resolveAction(array $dirty): HistoryAction
+    {
+        if (! array_key_exists('status', $dirty) && (array_key_exists('assigned_to', $dirty) || array_key_exists('assigned_ai', $dirty))) {
+            return HistoryAction::Assigned;
+        }
+
+        return HistoryAction::Updated;
     }
 
     private function record(Feature $feature, HistoryAction $action, ?array $oldValues, ?array $newValues): void

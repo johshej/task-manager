@@ -27,12 +27,21 @@ class EpicObserver
 
         $old = array_intersect_key($epic->getOriginal(), $dirty);
 
-        $this->record($epic, HistoryAction::Updated, $old, $dirty);
+        $this->record($epic, $this->resolveAction($dirty), $old, $dirty);
     }
 
     public function deleting(Epic $epic): void
     {
         $this->record($epic, HistoryAction::Deleted, $epic->getOriginal(), null);
+    }
+
+    private function resolveAction(array $dirty): HistoryAction
+    {
+        if (! array_key_exists('status', $dirty) && (array_key_exists('assigned_to', $dirty) || array_key_exists('assigned_ai', $dirty))) {
+            return HistoryAction::Assigned;
+        }
+
+        return HistoryAction::Updated;
     }
 
     private function record(Epic $epic, HistoryAction $action, ?array $oldValues, ?array $newValues): void

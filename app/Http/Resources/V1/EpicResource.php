@@ -16,6 +16,8 @@ class EpicResource extends JsonResource
             'description' => $this->description,
             'repository_url' => $this->repository_url,
             'status' => $this->status,
+            'assigned_to' => $this->assigned_to,
+            'assigned_ai' => $this->assigned_ai,
             'tdd' => $this->tdd,
             'ai_mode' => $this->ai_mode,
             'environment' => $this->environment,

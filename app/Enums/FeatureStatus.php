@@ -27,6 +27,11 @@ enum FeatureStatus: string
         };
     }
 
+    public function isBeingWorkedOn(): bool
+    {
+        return $this === self::Active;
+    }
+
     public function color(): string
     {
         return match ($this) {

@@ -24,6 +24,7 @@ class StoreTaskRequest extends FormRequest
             'status' => ['nullable', Rule::enum(TaskStatus::class)],
             'priority' => ['nullable', 'integer', 'min:0'],
             'assigned_to' => ['nullable', 'uuid', 'exists:users,id'],
+            'assigned_ai' => ['nullable', 'string', 'max:255'],
             'order_index' => ['nullable', 'integer', 'min:0'],
             'tdd' => ['nullable', 'boolean'],
             'ai_mode' => ['nullable', 'string'],

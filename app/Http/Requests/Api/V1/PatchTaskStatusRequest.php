@@ -19,6 +19,7 @@ class PatchTaskStatusRequest extends FormRequest
     {
         return [
             'status' => ['required', Rule::enum(TaskStatus::class)],
+            'assigned_ai' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

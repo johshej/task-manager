@@ -42,7 +42,7 @@ class TaskObserver
             return HistoryAction::StatusChanged;
         }
 
-        if (array_key_exists('assigned_to', $dirty)) {
+        if (array_key_exists('assigned_to', $dirty) || array_key_exists('assigned_ai', $dirty)) {
             return HistoryAction::Assigned;
         }
 

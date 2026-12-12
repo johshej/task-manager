@@ -33,6 +33,14 @@ enum TaskStatus: string
         };
     }
 
+    public function isBeingWorkedOn(): bool
+    {
+        return match ($this) {
+            self::Active, self::BuildingAutomatedTests, self::RunningAutomatedTests => true,
+            default => false,
+        };
+    }
+
     public function color(): string
     {
         return match ($this) {

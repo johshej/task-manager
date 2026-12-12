@@ -22,6 +22,8 @@ class UpdateFeatureRequest extends FormRequest
             'description' => ['nullable', 'string'],
             'status' => ['sometimes', Rule::enum(FeatureStatus::class)],
             'order_index' => ['sometimes', 'integer', 'min:0'],
+            'assigned_to' => ['nullable', 'uuid', 'exists:users,id'],
+            'assigned_ai' => ['nullable', 'string', 'max:255'],
             'tdd' => ['nullable', 'boolean'],
             'ai_mode' => ['nullable', 'string'],
             'environment' => ['nullable', 'string', 'max:100'],
