@@ -1675,3 +1675,16 @@ test('saveFeatureAsTemplate copies the feature and its tasks, then redirects to 
     $this->assertDatabaseHas('feature_template_tasks', ['feature_template_id' => $template->id, 'title' => 'Sub one', 'priority' => 3]);
     $component->assertRedirect(route('templates.feature', $template));
 });
+
+test('an epic card on the epics list opens the board when clicked anywhere except on links and buttons', function () {
+    $this->actingAs(User::factory()->create());
+    $epic = Epic::factory()->create(['status' => EpicStatus::Active]);
+
+    $html = Livewire::test('pages::epics.index')->html();
+
+    expect($html)
+        ->toContain('data-href="'.route('epics.board', $epic).'"')
+        ->toContain('Livewire.navigate($el.dataset.href)')
+        ->toContain("\$event.target.closest('a, button, input, select, textarea, label, [role=menu], [role=menuitem], [data-no-card-click]')")
+        ->toContain('cursor-pointer');
+});

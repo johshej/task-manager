@@ -344,7 +344,9 @@ new #[Title('Epics')] class extends Component {
                     wire:sort:item="{{ $epic->id }}"
                     data-selectable
                     data-href="{{ route('epics.board', $epic) }}"
-                    class="flex flex-col rounded-xl border border-zinc-200 bg-white p-4 transition-shadow hover:shadow-sm dark:border-zinc-700 dark:bg-zinc-900"
+                    x-data
+                    x-on:click="if ($event.target.closest('a, button, input, select, textarea, label, [role=menu], [role=menuitem], [data-no-card-click]') || window.getSelection().toString()) return; Livewire.navigate($el.dataset.href)"
+                    class="flex cursor-pointer flex-col rounded-xl border border-zinc-200 bg-white p-4 transition-shadow hover:shadow-sm dark:border-zinc-700 dark:bg-zinc-900"
                 >
                     {{-- Line 1: title + buttons --}}
                     <div class="flex items-start justify-between gap-2">
