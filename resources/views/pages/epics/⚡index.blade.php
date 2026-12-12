@@ -23,6 +23,7 @@ new #[Title('Epics')] class extends Component {
     public string $environment = '';
     public string $assignedTo = '';
     public ?string $selectedEpicTemplateId = null;
+    public string $search = '';
     public array $filterStatuses = [];
     public bool $showFilters = false;
 
@@ -261,6 +262,10 @@ new #[Title('Epics')] class extends Component {
         return Epic::withCount('features')
             ->with('assignee')
             ->when(count($this->filterStatuses), fn ($q) => $q->whereIn('status', $this->filterStatuses))
+            ->when(trim($this->search) !== '', fn ($q) => $q->where(fn ($q) => $q
+                ->where('name', 'like', '%'.trim($this->search).'%')
+                ->orWhere('description', 'like', '%'.trim($this->search).'%')
+            ))
             ->orderBy('order_index')
             ->get();
     }
@@ -273,6 +278,19 @@ new #[Title('Epics')] class extends Component {
                 <flux:subheading>{{ __('High-level bodies of work broken into features and tasks.') }}</flux:subheading>
             </div>
             <div class="flex items-center gap-2">
+                <flux:tooltip content="/">
+                    <div class="w-56">
+                        <flux:input
+                            wire:model.live.debounce.300ms="search"
+                            data-search-input
+                            size="sm"
+                            icon="magnifying-glass"
+                            clearable
+                            :placeholder="__('Search epics...')"
+                            :aria-label="__('Search epics')"
+                        />
+                    </div>
+                </flux:tooltip>
                 <flux:tooltip content="F">
                     <flux:button
                         variant="{{ $showFilters ? 'filled' : 'ghost' }}"
@@ -426,15 +444,22 @@ new #[Title('Epics')] class extends Component {
                 </div>
             @empty
                 <div class="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 bg-zinc-50 py-20 dark:border-zinc-700 dark:bg-zinc-900/50">
-                    <flux:text class="text-base font-medium text-zinc-500 dark:text-zinc-400">{{ __('No epics yet') }}</flux:text>
-                    <flux:text class="mt-1 text-sm text-zinc-400 dark:text-zinc-500">
-                        {{ __('Create your first epic to start organising work.') }}
-                    </flux:text>
-                    <div class="mt-5">
-                        <flux:modal.trigger name="create-epic">
-                            <flux:button variant="primary" icon="plus" size="sm">{{ __('New epic') }}</flux:button>
-                        </flux:modal.trigger>
-                    </div>
+                    @if (trim($search) !== '')
+                        <flux:text class="text-base font-medium text-zinc-500 dark:text-zinc-400">{{ __('No epics match your search') }}</flux:text>
+                        <div class="mt-5">
+                            <flux:button variant="ghost" size="sm" wire:click="$set('search', '')">{{ __('Clear search') }}</flux:button>
+                        </div>
+                    @else
+                        <flux:text class="text-base font-medium text-zinc-500 dark:text-zinc-400">{{ __('No epics yet') }}</flux:text>
+                        <flux:text class="mt-1 text-sm text-zinc-400 dark:text-zinc-500">
+                            {{ __('Create your first epic to start organising work.') }}
+                        </flux:text>
+                        <div class="mt-5">
+                            <flux:modal.trigger name="create-epic">
+                                <flux:button variant="primary" icon="plus" size="sm">{{ __('New epic') }}</flux:button>
+                            </flux:modal.trigger>
+                        </div>
+                    @endif
                 </div>
             @endforelse
         </div>
