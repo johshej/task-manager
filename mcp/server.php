@@ -162,18 +162,19 @@ function tm_tools(): array
 {
     $cwdProp = ['type' => 'string', 'description' => 'Project working directory (where .task-manager lives). Optional; defaults to TM_CWD env or process CWD.'];
     $idProp = ['type' => 'string', 'description' => 'UUID. Optional — falls back to ACTIVE_TASK_ID / ACTIVE_FEATURE_ID in .task-manager.'];
+    $aiProp = ['type' => 'string', 'description' => 'How the AI names itself while working on it: "AI: <Client> - <model>", for instance "AI: Claude - Opus Plan Mode". Optional; defaults to "AI: Claude".'];
 
     return [
         ['name' => 'task_get', 'description' => 'Get a task by id.',
             'inputSchema' => ['type' => 'object', 'properties' => ['task_id' => $idProp, 'cwd' => $cwdProp]]],
 
-        ['name' => 'task_start', 'description' => 'Start a task: PATCH status=active and write ACTIVE_TASK_ID into .task-manager.',
+        ['name' => 'task_start', 'description' => 'Start a task: PATCH status=active, assign it to the AI while it works on it and write ACTIVE_TASK_ID into .task-manager.',
             'inputSchema' => ['type' => 'object', 'required' => ['task_id'],
-                'properties' => ['task_id' => $idProp, 'cwd' => $cwdProp]]],
+                'properties' => ['task_id' => $idProp, 'assigned_ai' => $aiProp, 'cwd' => $cwdProp]]],
 
         ['name' => 'task_status', 'description' => 'Set task status (todo|active|blocked|building_automated_tests|running_automated_tests|done|archived|merged_to_staging|deployed_to_staging|merged_to_master|deployed_to_master).',
             'inputSchema' => ['type' => 'object', 'required' => ['status'],
-                'properties' => ['task_id' => $idProp, 'status' => ['type' => 'string'], 'cwd' => $cwdProp]]],
+                'properties' => ['task_id' => $idProp, 'status' => ['type' => 'string'], 'assigned_ai' => $aiProp, 'cwd' => $cwdProp]]],
 
         ['name' => 'task_note', 'description' => 'Add a note to a task history.',
             'inputSchema' => ['type' => 'object', 'required' => ['body'],
@@ -207,13 +208,13 @@ function tm_tools(): array
         ['name' => 'feature_get', 'description' => 'Get a feature by id.',
             'inputSchema' => ['type' => 'object', 'properties' => ['feature_id' => $idProp, 'cwd' => $cwdProp]]],
 
-        ['name' => 'feature_start', 'description' => 'Start a feature: PUT status=active, write ACTIVE_FEATURE_ID.',
+        ['name' => 'feature_start', 'description' => 'Start a feature: PUT status=active, assign it to the AI while it works on it, write ACTIVE_FEATURE_ID.',
             'inputSchema' => ['type' => 'object', 'required' => ['feature_id'],
-                'properties' => ['feature_id' => $idProp, 'cwd' => $cwdProp]]],
+                'properties' => ['feature_id' => $idProp, 'assigned_ai' => $aiProp, 'cwd' => $cwdProp]]],
 
         ['name' => 'feature_status', 'description' => 'Set feature status (todo|active|done|archived|merged_to_staging|deployed_to_staging|merged_to_master|deployed_to_master).',
             'inputSchema' => ['type' => 'object', 'required' => ['status'],
-                'properties' => ['feature_id' => $idProp, 'status' => ['type' => 'string'], 'cwd' => $cwdProp]]],
+                'properties' => ['feature_id' => $idProp, 'status' => ['type' => 'string'], 'assigned_ai' => $aiProp, 'cwd' => $cwdProp]]],
 
         ['name' => 'feature_note', 'description' => 'Add a note to a feature history.',
             'inputSchema' => ['type' => 'object', 'required' => ['body'],
@@ -383,7 +384,7 @@ function tm_call_tool(string $name, array $args): array
 
         case 'task_start':
             $id = $args['task_id'];
-            $res = tm_http($cfg, 'PATCH', "/tasks/$id/status", ['status' => 'active']);
+            $res = tm_http($cfg, 'PATCH', "/tasks/$id/status", ['status' => 'active', 'assigned_ai' => $args['assigned_ai'] ?? 'AI: Claude']);
             tm_set_active($cfg, $id, null);
 
             return ['ok' => true, 'task' => $res, 'active_task_id' => $id];
@@ -391,7 +392,7 @@ function tm_call_tool(string $name, array $args): array
         case 'task_status':
             $id = tm_require($cfg, 'ACTIVE_TASK_ID', $args['task_id'] ?? null, 'task_id');
 
-            return tm_http($cfg, 'PATCH', "/tasks/$id/status", ['status' => $args['status']]);
+            return tm_http($cfg, 'PATCH', "/tasks/$id/status", array_filter(['status' => $args['status'], 'assigned_ai' => $args['assigned_ai'] ?? null], fn ($v) => $v !== null));
 
         case 'task_note':
             $id = tm_require($cfg, 'ACTIVE_TASK_ID', $args['task_id'] ?? null, 'task_id');
@@ -425,6 +426,10 @@ function tm_call_tool(string $name, array $args): array
             unset($parsed['ACTIVE_TASK_ID']);
             tm_write_config($cfg['_path'], $parsed);
 
+            if ($was !== null) {
+                tm_http($cfg, 'PATCH', "/tasks/$was/assign", ['assigned_ai' => null]);
+            }
+
             return ['ok' => true, 'cleared_active_task_id' => $was];
 
         case 'task_create':
@@ -451,7 +456,7 @@ function tm_call_tool(string $name, array $args): array
 
         case 'feature_start':
             $id = $args['feature_id'];
-            $res = tm_http($cfg, 'PUT', "/features/$id", ['status' => 'active']);
+            $res = tm_http($cfg, 'PUT', "/features/$id", ['status' => 'active', 'assigned_ai' => $args['assigned_ai'] ?? 'AI: Claude']);
             tm_set_active($cfg, null, $id);
 
             return ['ok' => true, 'feature' => $res, 'active_feature_id' => $id];
@@ -459,7 +464,7 @@ function tm_call_tool(string $name, array $args): array
         case 'feature_status':
             $id = tm_require($cfg, 'ACTIVE_FEATURE_ID', $args['feature_id'] ?? null, 'feature_id');
 
-            return tm_http($cfg, 'PUT', "/features/$id", ['status' => $args['status']]);
+            return tm_http($cfg, 'PUT', "/features/$id", array_filter(['status' => $args['status'], 'assigned_ai' => $args['assigned_ai'] ?? null], fn ($v) => $v !== null));
 
         case 'feature_note':
             $id = tm_require($cfg, 'ACTIVE_FEATURE_ID', $args['feature_id'] ?? null, 'feature_id');

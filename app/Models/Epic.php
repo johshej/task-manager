@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasAssignee;
 use App\Enums\EpicStatus;
 use App\Observers\EpicObserver;
 use Database\Factories\EpicFactory;
@@ -13,11 +14,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[ObservedBy(EpicObserver::class)]
-#[Fillable(['name', 'description', 'repository_url', 'status', 'order_index', 'tdd', 'ai_mode', 'environment', 'new_features_to_top', 'new_tasks_to_top'])]
+#[Fillable(['name', 'description', 'repository_url', 'status', 'assigned_to', 'assigned_ai', 'order_index', 'tdd', 'ai_mode', 'environment', 'new_features_to_top', 'new_tasks_to_top'])]
 class Epic extends Model
 {
     /** @use HasFactory<EpicFactory> */
-    use HasFactory, HasUuids;
+    use HasAssignee, HasFactory, HasUuids;
 
     protected function casts(): array
     {

@@ -12,6 +12,7 @@ use App\Models\FeatureHistory;
 use App\Models\FeatureTemplate;
 use App\Models\Task;
 use App\Models\TaskHistory;
+use App\Models\User;
 use App\Services\FeatureTemplateApplier;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
@@ -38,6 +39,7 @@ new #[Title('Epic Board')] class extends Component {
     public string $newFeatureTdd = '';
     public string $newFeatureAiMode = '';
     public string $newFeatureEnvironment = '';
+    public string $newFeatureAssignedTo = '';
     public ?string $selectedFeatureTemplateId = null;
 
     // Feature editing
@@ -48,6 +50,7 @@ new #[Title('Epic Board')] class extends Component {
     public string $editFeatureTdd = '';
     public string $editFeatureAiMode = '';
     public string $editFeatureEnvironment = '';
+    public string $editFeatureAssignedTo = '';
 
     // Task creation
     public ?string $addingTaskForFeatureId = null;
@@ -57,6 +60,7 @@ new #[Title('Epic Board')] class extends Component {
     public string $newTaskTdd = '';
     public string $newTaskAiMode = '';
     public string $newTaskEnvironment = '';
+    public string $newTaskAssignedTo = '';
 
     // Task detail / editing
     public ?string $selectedTaskId = null;
@@ -68,6 +72,7 @@ new #[Title('Epic Board')] class extends Component {
     public string $editTaskTdd = '';
     public string $editTaskAiMode = '';
     public string $editTaskEnvironment = '';
+    public string $editTaskAssignedTo = '';
 
     // Deletion confirmation
     public ?string $deletingFeatureId = null;
@@ -90,6 +95,7 @@ new #[Title('Epic Board')] class extends Component {
     public string $editEpicTdd = '';
     public string $editEpicAiMode = '';
     public string $editEpicEnvironment = '';
+    public string $editEpicAssignedTo = '';
     public bool $editEpicNewFeaturesToTop = false;
     public bool $editEpicNewTasksToTop = false;
 
@@ -183,6 +189,7 @@ new #[Title('Epic Board')] class extends Component {
         $this->editEpicTdd = $this->boolToTddString($this->epic->tdd);
         $this->editEpicAiMode = $this->epic->ai_mode ?? '';
         $this->editEpicEnvironment = $this->epic->environment ?? '';
+        $this->editEpicAssignedTo = $this->epic->assigned_to ?? '';
         $this->editEpicNewFeaturesToTop = $this->epic->new_features_to_top;
         $this->editEpicNewTasksToTop = $this->epic->new_tasks_to_top;
         $this->modal('edit-epic')->show();
@@ -203,6 +210,7 @@ new #[Title('Epic Board')] class extends Component {
             'editEpicTdd' => ['nullable', 'in:0,1'],
             'editEpicAiMode' => ['nullable', 'string'],
             'editEpicEnvironment' => ['nullable', 'string', 'max:100'],
+            'editEpicAssignedTo' => ['nullable', 'uuid', 'exists:users,id'],
             'editEpicNewFeaturesToTop' => ['boolean'],
             'editEpicNewTasksToTop' => ['boolean'],
         ]);
@@ -215,6 +223,7 @@ new #[Title('Epic Board')] class extends Component {
             'tdd' => $this->tddNullable($this->editEpicTdd),
             'ai_mode' => $this->editEpicAiMode ?: null,
             'environment' => $this->editEpicEnvironment ?: null,
+            'assigned_to' => $this->editEpicAssignedTo ?: null,
             'new_features_to_top' => $this->editEpicNewFeaturesToTop,
             'new_tasks_to_top' => $this->editEpicNewTasksToTop,
         ]);
@@ -229,6 +238,7 @@ new #[Title('Epic Board')] class extends Component {
     public function openAddFeature(): void
     {
         $this->reset('newFeatureName', 'newFeatureDescription', 'newFeatureTdd', 'newFeatureAiMode', 'newFeatureEnvironment', 'selectedFeatureTemplateId');
+        $this->newFeatureAssignedTo = (string) auth()->id();
         $this->modal('create-feature')->show();
     }
 
@@ -259,6 +269,7 @@ new #[Title('Epic Board')] class extends Component {
             'newFeatureTdd' => ['nullable', 'in:0,1'],
             'newFeatureAiMode' => ['nullable', 'string'],
             'newFeatureEnvironment' => ['nullable', 'string', 'max:100'],
+            'newFeatureAssignedTo' => ['nullable', 'uuid', 'exists:users,id'],
         ]);
 
         $feature = $this->epic->features()->create([
@@ -269,6 +280,7 @@ new #[Title('Epic Board')] class extends Component {
             'tdd' => $this->tddNullable($this->newFeatureTdd),
             'ai_mode' => $this->newFeatureAiMode ?: null,
             'environment' => $this->newFeatureEnvironment ?: null,
+            'assigned_to' => $this->newFeatureAssignedTo ?: null,
         ]);
 
         if ($this->selectedFeatureTemplateId) {
@@ -294,6 +306,7 @@ new #[Title('Epic Board')] class extends Component {
         $this->editFeatureTdd = $this->boolToTddString($feature->tdd);
         $this->editFeatureAiMode = $feature->ai_mode ?? '';
         $this->editFeatureEnvironment = $feature->environment ?? '';
+        $this->editFeatureAssignedTo = $feature->assigned_to ?? '';
         $this->modal('edit-feature')->show();
     }
 
@@ -306,6 +319,7 @@ new #[Title('Epic Board')] class extends Component {
             'editFeatureTdd' => ['nullable', 'in:0,1'],
             'editFeatureAiMode' => ['nullable', 'string'],
             'editFeatureEnvironment' => ['nullable', 'string', 'max:100'],
+            'editFeatureAssignedTo' => ['nullable', 'uuid', 'exists:users,id'],
         ]);
 
         Feature::findOrFail($this->editingFeatureId)->update([
@@ -315,6 +329,7 @@ new #[Title('Epic Board')] class extends Component {
             'tdd' => $this->tddNullable($this->editFeatureTdd),
             'ai_mode' => $this->editFeatureAiMode ?: null,
             'environment' => $this->editFeatureEnvironment ?: null,
+            'assigned_to' => $this->editFeatureAssignedTo ?: null,
         ]);
 
         session()->flash('highlighted_id', $this->editingFeatureId);
@@ -382,6 +397,7 @@ new #[Title('Epic Board')] class extends Component {
         $this->addingTaskForFeatureId = $featureId;
         $this->reset('newTaskTitle', 'newTaskDescription', 'newTaskTdd', 'newTaskAiMode', 'newTaskEnvironment');
         $this->newTaskPriority = 5;
+        $this->newTaskAssignedTo = (string) auth()->id();
         unset($this->addingTaskForFeature);
         $this->modal('create-task')->show();
     }
@@ -395,6 +411,7 @@ new #[Title('Epic Board')] class extends Component {
             'newTaskTdd' => ['nullable', 'in:0,1'],
             'newTaskAiMode' => ['nullable', 'string'],
             'newTaskEnvironment' => ['nullable', 'string', 'max:100'],
+            'newTaskAssignedTo' => ['nullable', 'uuid', 'exists:users,id'],
         ]);
 
         $feature = Feature::findOrFail($this->addingTaskForFeatureId);
@@ -408,6 +425,7 @@ new #[Title('Epic Board')] class extends Component {
             'tdd' => $this->tddNullable($this->newTaskTdd),
             'ai_mode' => $this->newTaskAiMode ?: null,
             'environment' => $this->newTaskEnvironment ?: null,
+            'assigned_to' => $this->newTaskAssignedTo ?: null,
         ]);
 
         $this->reset('newTaskTitle', 'newTaskDescription', 'addingTaskForFeatureId', 'newTaskTdd', 'newTaskAiMode', 'newTaskEnvironment');
@@ -431,6 +449,7 @@ new #[Title('Epic Board')] class extends Component {
         $this->editTaskTdd = $this->boolToTddString($task->tdd);
         $this->editTaskAiMode = $task->ai_mode ?? '';
         $this->editTaskEnvironment = $task->environment ?? '';
+        $this->editTaskAssignedTo = $task->assigned_to ?? '';
         unset($this->selectedTask);
         $this->modal('task-detail')->show();
     }
@@ -455,6 +474,7 @@ new #[Title('Epic Board')] class extends Component {
             'editTaskTdd' => ['nullable', 'in:0,1'],
             'editTaskAiMode' => ['nullable', 'string'],
             'editTaskEnvironment' => ['nullable', 'string', 'max:100'],
+            'editTaskAssignedTo' => ['nullable', 'uuid', 'exists:users,id'],
         ]);
 
         Task::findOrFail($this->selectedTaskId)->update([
@@ -465,6 +485,7 @@ new #[Title('Epic Board')] class extends Component {
             'tdd' => $this->tddNullable($this->editTaskTdd),
             'ai_mode' => $this->editTaskAiMode ?: null,
             'environment' => $this->editTaskEnvironment ?: null,
+            'assigned_to' => $this->editTaskAssignedTo ?: null,
         ]);
 
         $this->lastEditedId = $this->selectedTaskId;
@@ -805,13 +826,20 @@ new #[Title('Epic Board')] class extends Component {
     public function features(): Collection
     {
         return $this->visibleFeaturesQuery()
-            ->with(['tasks' => fn ($q) => $q
+            ->with(['assignee', 'tasks' => fn ($q) => $q
                 ->when(count($this->filterStatuses), fn ($q) => $q->whereIn('status', $this->filterStatuses))
                 ->orderBy('order_index')
-                ->with('latestHistory')
+                ->with('latestHistory', 'assignee')
             ])
             ->orderBy('order_index')
             ->get();
+    }
+
+    /** @return Collection<int, User> */
+    #[Computed]
+    public function assignableUsers(): Collection
+    {
+        return User::orderBy('name')->get(['id', 'name']);
     }
 
     /** @return Collection<int, Feature> */
@@ -831,7 +859,7 @@ new #[Title('Epic Board')] class extends Component {
 
         $features = $this->epic->features()
             ->when(count($this->filterFeatureIds), fn ($q) => $q->whereIn('id', $this->filterFeatureIds))
-            ->with(['tasks' => fn ($q) => $q->orderBy('order_index')->with('latestHistory')])
+            ->with(['tasks' => fn ($q) => $q->orderBy('order_index')->with('latestHistory', 'assignee')])
             ->orderBy('order_index')
             ->get();
 
@@ -932,6 +960,9 @@ new #[Title('Epic Board')] class extends Component {
             @endif
             @if ($epic->environment)
                 <span>Environment: {{ $epic->environment }}</span>
+            @endif
+            @if ($epic->assigneeLabel())
+                <span>Assignee: {{ $epic->assigneeLabel() }}</span>
             @endif
         </div>
         @if ($epic->repository_url)
@@ -1081,6 +1112,7 @@ new #[Title('Epic Board')] class extends Component {
                                 @if ($feature->environment)
                                     <flux:badge color="sky" size="sm">{{ $feature->environment }}</flux:badge>
                                 @endif
+                                <x-assignee-badge :item="$feature" />
                             </div>
                             <div class="flex items-center gap-1">
                                 @if ($feature->tasks->isNotEmpty())
@@ -1175,6 +1207,7 @@ new #[Title('Epic Board')] class extends Component {
                                                     <flux:badge color="zinc" size="sm" icon="user">User</flux:badge>
                                                 @endif
                                             @endif
+                                            <x-assignee-badge :item="$task" />
                                         </div>
                                         <span class="mt-1 text-sm font-medium">{{ $task->title }}</span>
                                     </a>
@@ -1306,6 +1339,7 @@ new #[Title('Epic Board')] class extends Component {
                                                             @if ($task->latestHistory?->actor_type === ActorType::Ai)
                                                                 <flux:badge color="purple" size="sm" icon="cpu-chip">AI</flux:badge>
                                                             @endif
+                                                            <x-assignee-badge :item="$task" />
                                                         </div>
                                                     </div>
                                                 </div>
@@ -1356,6 +1390,13 @@ new #[Title('Epic Board')] class extends Component {
                         <flux:select.option value="Other">{{ __('Other') }}</flux:select.option>
                     </flux:select>
                 </div>
+
+                <flux:select wire:model="editEpicAssignedTo" :label="__('Assignee')">
+                    <flux:select.option value="">{{ __('Unassigned') }}</flux:select.option>
+                    @foreach ($this->assignableUsers as $assignableUser)
+                        <flux:select.option value="{{ $assignableUser->id }}">{{ $assignableUser->name }}</flux:select.option>
+                    @endforeach
+                </flux:select>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <flux:switch
@@ -1428,6 +1469,12 @@ new #[Title('Epic Board')] class extends Component {
                         <flux:select.option value="Other">{{ __('Other') }}</flux:select.option>
                     </flux:select>
                 </div>
+
+                <flux:select wire:model="newFeatureAssignedTo" :label="__('Assignee')">
+                    @foreach ($this->assignableUsers as $assignableUser)
+                        <flux:select.option value="{{ $assignableUser->id }}">{{ $assignableUser->name }}</flux:select.option>
+                    @endforeach
+                </flux:select>
 
                 <x-fullscreen-link :label="__('AI mode (optional)')" heading="AI mode" icon="cpu-chip">
                     <flux:textarea wire:model="newFeatureAiMode" class="flex-1" rows="6" :placeholder="$epic->ai_mode ? __('Inherits: ').$epic->ai_mode : __('Describe how AI should behave...')" />
@@ -1534,6 +1581,13 @@ new #[Title('Epic Board')] class extends Component {
                     </flux:select>
                 </div>
 
+                <flux:select wire:model="editFeatureAssignedTo" :label="__('Assignee')">
+                    <flux:select.option value="">{{ __('Unassigned') }}</flux:select.option>
+                    @foreach ($this->assignableUsers as $assignableUser)
+                        <flux:select.option value="{{ $assignableUser->id }}">{{ $assignableUser->name }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+
                 <div class="grid grid-cols-2 gap-4">
                     <x-fullscreen-link :label="__('AI mode')" icon="cpu-chip">
                         <flux:textarea wire:model="editFeatureAiMode" class="flex-1" rows="6" :placeholder="$epic->ai_mode ? __('Inherits: ').$epic->ai_mode : __('Describe how AI should behave...')" />
@@ -1597,6 +1651,12 @@ new #[Title('Epic Board')] class extends Component {
                         <flux:select.option value="Other">{{ __('Other') }}</flux:select.option>
                     </flux:select>
                 </div>
+
+                <flux:select wire:model="newTaskAssignedTo" :label="__('Assignee')">
+                    @foreach ($this->assignableUsers as $assignableUser)
+                        <flux:select.option value="{{ $assignableUser->id }}">{{ $assignableUser->name }}</flux:select.option>
+                    @endforeach
+                </flux:select>
 
                 @php $ram = $this->addingTaskForFeature?->resolvedAiMode(); @endphp
                 <x-fullscreen-link :label="__('AI mode (optional)')" heading="AI mode" icon="cpu-chip">
@@ -1717,6 +1777,17 @@ new #[Title('Epic Board')] class extends Component {
                                 <flux:select.option value="Other">{{ __('Other') }}</flux:select.option>
                             </flux:select>
                         </div>
+
+                        <flux:select wire:model="editTaskAssignedTo" :label="__('Assignee')">
+                            <flux:select.option value="">{{ __('Unassigned') }}</flux:select.option>
+                            @foreach ($this->assignableUsers as $assignableUser)
+                                <flux:select.option value="{{ $assignableUser->id }}">{{ $assignableUser->name }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+
+                        @if ($this->selectedTask->assigned_ai)
+                            <flux:text class="text-sm text-zinc-500">{{ __('Being worked on by') }} {{ $this->selectedTask->assigned_ai }}</flux:text>
+                        @endif
 
                         {{-- AI mode + Notes --}}
                         @php $pAi = $this->selectedTask->feature?->resolvedAiMode(); @endphp

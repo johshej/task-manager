@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasAssignee;
 use App\Enums\FeatureStatus;
 use App\Observers\FeatureObserver;
 use Database\Factories\FeatureFactory;
@@ -14,11 +15,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[ObservedBy(FeatureObserver::class)]
-#[Fillable(['epic_id', 'name', 'description', 'status', 'order_index', 'tdd', 'ai_mode', 'environment'])]
+#[Fillable(['epic_id', 'name', 'description', 'status', 'assigned_to', 'assigned_ai', 'order_index', 'tdd', 'ai_mode', 'environment'])]
 class Feature extends Model
 {
     /** @use HasFactory<FeatureFactory> */
-    use HasFactory, HasUuids;
+    use HasAssignee, HasFactory, HasUuids;
 
     protected function casts(): array
     {

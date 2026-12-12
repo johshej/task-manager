@@ -17,6 +17,7 @@ class PatchTaskAssignRequest extends FormRequest
     {
         return [
             'assigned_to' => ['nullable', 'uuid', 'exists:users,id'],
+            'assigned_ai' => ['nullable', 'string', 'max:255'],
         ];
     }
 }

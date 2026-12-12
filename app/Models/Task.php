@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\HasAssignee;
 use App\Enums\TaskStatus;
 use App\Observers\TaskObserver;
 use Database\Factories\TaskFactory;
@@ -15,11 +16,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[ObservedBy(TaskObserver::class)]
-#[Fillable(['feature_id', 'title', 'description', 'status', 'priority', 'assigned_to', 'order_index', 'tdd', 'ai_mode', 'environment'])]
+#[Fillable(['feature_id', 'title', 'description', 'status', 'priority', 'assigned_to', 'assigned_ai', 'order_index', 'tdd', 'ai_mode', 'environment'])]
 class Task extends Model
 {
     /** @use HasFactory<TaskFactory> */
-    use HasFactory, HasUuids;
+    use HasAssignee, HasFactory, HasUuids;
 
     protected function casts(): array
     {
@@ -35,12 +36,6 @@ class Task extends Model
     public function feature(): BelongsTo
     {
         return $this->belongsTo(Feature::class);
-    }
-
-    /** @return BelongsTo<User, $this> */
-    public function assignee(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'assigned_to');
     }
 
     /** @return HasMany<TaskHistory, $this> */

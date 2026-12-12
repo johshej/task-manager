@@ -5,6 +5,7 @@ use App\Enums\FeatureStatus;
 use App\Models\Epic;
 use App\Models\EpicTemplate;
 use App\Models\FeatureTemplate;
+use App\Models\User;
 use App\Services\FeatureTemplateApplier;
 use Flux\Flux;
 use Illuminate\Support\Collection;
@@ -20,6 +21,7 @@ new #[Title('Epics')] class extends Component {
     public string $tdd = '';
     public string $aiMode = '';
     public string $environment = '';
+    public string $assignedTo = '';
     public ?string $selectedEpicTemplateId = null;
     public array $filterStatuses = [];
     public bool $showFilters = false;
@@ -53,6 +55,7 @@ new #[Title('Epics')] class extends Component {
     public function mount(): void
     {
         $this->aiMode = self::defaultAiMode();
+        $this->assignedTo = (string) auth()->id();
 
         $prefs = auth()->user()?->preferences ?? [];
         $this->filterStatuses = $prefs['epics_filter_statuses'] ?? [EpicStatus::New->value, EpicStatus::Active->value];
@@ -117,6 +120,7 @@ new #[Title('Epics')] class extends Component {
             'tdd' => ['nullable', 'in:0,1'],
             'aiMode' => ['nullable', 'string'],
             'environment' => ['nullable', 'string', 'max:100'],
+            'assignedTo' => ['nullable', 'uuid', 'exists:users,id'],
         ]);
 
         $epic = Epic::create([
@@ -128,6 +132,7 @@ new #[Title('Epics')] class extends Component {
             'tdd' => $this->tddNullable($this->tdd),
             'ai_mode' => $this->aiMode ?: null,
             'environment' => $this->environment ?: null,
+            'assigned_to' => $this->assignedTo ?: null,
         ]);
 
         if ($this->selectedEpicTemplateId) {
@@ -242,11 +247,19 @@ new #[Title('Epics')] class extends Component {
         $this->sortEpics($epicId, Epic::count());
     }
 
+    /** @return Collection<int, User> */
+    #[Computed]
+    public function assignableUsers(): Collection
+    {
+        return User::orderBy('name')->get(['id', 'name']);
+    }
+
     /** @return Collection<int, Epic> */
     #[Computed]
     public function epics(): Collection
     {
         return Epic::withCount('features')
+            ->with('assignee')
             ->when(count($this->filterStatuses), fn ($q) => $q->whereIn('status', $this->filterStatuses))
             ->orderBy('order_index')
             ->get();
@@ -379,6 +392,7 @@ new #[Title('Epics')] class extends Component {
                         @if ($epic->environment)
                             <flux:badge color="zinc" size="sm">{{ $epic->environment }}</flux:badge>
                         @endif
+                        <x-assignee-badge :item="$epic" />
                         <flux:text class="text-sm text-zinc-400">
                             {{ $epic->features_count }} {{ Str::plural('feature', $epic->features_count) }}
                         </flux:text>
@@ -458,6 +472,12 @@ new #[Title('Epics')] class extends Component {
                     <flux:select.option value="Other">{{ __('Other') }}</flux:select.option>
                 </flux:select>
             </div>
+
+            <flux:select wire:model="assignedTo" :label="__('Assignee')">
+                @foreach ($this->assignableUsers as $assignableUser)
+                    <flux:select.option value="{{ $assignableUser->id }}">{{ $assignableUser->name }}</flux:select.option>
+                @endforeach
+            </flux:select>
 
             <flux:textarea wire:model="aiMode" :label="__('AI mode (optional)')" rows="2" placeholder="{{ __('Describe how AI should behave for this epic...') }}" />
 
