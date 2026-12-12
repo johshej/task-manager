@@ -15,7 +15,7 @@
   let _boardCollapseAll = false;
   const resetSeq = () => { seq = ''; if (seqTimer) { clearTimeout(seqTimer); seqTimer = null; } };
 
-  // Shift+Arrow reorder dispatches a Livewire request, but the DOM doesn't
+  // Shift+Arrow reorder of the epics list dispatches a Livewire request, but the DOM doesn't
   // reflect the new order until the response morphs it in. A repeat press
   // before that round-trip finishes would otherwise read the same stale DOM
   // order and recompute the same target index, so rapid presses collapse
@@ -93,7 +93,8 @@
           <div>
             <div style="font-weight:600;color:#a1a1aa;font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Epic board</div>
             <div><kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">↑</kbd> / <kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">↓</kbd> &nbsp; Select item</div>
-            <div><kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">Shift</kbd>+<kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">↑</kbd> / <kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">↓</kbd> &nbsp; Move item (board/kanban)</div>
+            <div><kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">Shift</kbd>+<kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">↑</kbd> / <kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">↓</kbd> &nbsp; Move item (board/kanban), applied when Shift is released</div>
+            <div><kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">Shift</kbd>+<kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">Home</kbd> / <kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">End</kbd> &nbsp; Move item to the top / bottom</div>
             <div><kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">←</kbd> / <kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">→</kbd> &nbsp; Switch column (kanban)</div>
             <div><kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">Enter</kbd> &nbsp; Open selected item</div>
             <div><kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">Delete</kbd> &nbsp; Delete selected item</div>
@@ -362,82 +363,71 @@
     window.dispatchEvent(new CustomEvent('epic-reorder', { detail: { itemId, position: newIndex } }));
   }
 
-  // ── Board reorder ─────────────────────────────────────────────────────────
+  // ── Board and kanban reorder ──────────────────────────────────────────────
+  // Shift+Arrow, Shift+Home and Shift+End only move the item on screen. The new position is sent to the
+  // server once, when Shift is released, so quick key presses can never outrun a Livewire round-trip.
 
-  function moveBoardItem(delta) {
-    const active = currentActive();
-    if (!active) return;
+  let boardReorder = null;
 
-    if (active.hasAttribute('data-feature-id')) {
-      const featureId = active.getAttribute('data-feature-id');
-      const headers = Array.from(document.querySelectorAll('[data-feature-id]'));
-      const domIndex = headers.indexOf(active);
-      if (domIndex < 0) return;
-      const currentIndex = pendingIndexFor(featureId) ?? domIndex;
-      const newIndex = Math.max(0, Math.min(headers.length - 1, currentIndex + delta));
-      if (newIndex === currentIndex) return;
-      setPendingIndex(featureId, newIndex);
-      window.dispatchEvent(new CustomEvent('board-feature-reorder', { detail: { featureId, position: newIndex } }));
-      return;
-    }
-
-    const taskId = active.getAttribute('wire:sort:item');
-    const list = active.closest('ul');
-    if (taskId && list) {
-      const tasks = Array.from(list.querySelectorAll('[data-selectable]'));
-      const domIndex = tasks.indexOf(active);
-      if (domIndex < 0) return;
-      const currentIndex = pendingIndexFor(taskId) ?? domIndex;
-      const newIndex = Math.max(0, Math.min(tasks.length - 1, currentIndex + delta));
-      if (newIndex === currentIndex) return;
-      setPendingIndex(taskId, newIndex);
-      window.dispatchEvent(new CustomEvent('board-task-reorder', { detail: { taskId, position: newIndex } }));
-    }
+  function reorderSiblings(list) {
+    return Array.from(list.children).filter((n) => n.hasAttribute('wire:sort:item'));
   }
 
-  // ── Kanban reorder ────────────────────────────────────────────────────────
-
-  function moveKanbanItem(delta) {
-    const active = currentActive();
-    if (!active) return;
-
+  // What the selected element is, where it sits and which event reports its new position.
+  function reorderTarget(active, kanban) {
     if (active.hasAttribute('data-feature-id')) {
-      // The feature label div is selectable, but the feature BLOCK (the
-      // wire:sort:item) is its parent <li> — find that block's position among
-      // its own siblings in this column's feature list.
+      // The selectable feature header sits inside the feature block that wire:sort moves.
       const featureId = active.getAttribute('data-feature-id');
-      const block = active.closest('li[wire\\:sort\\:item]');
-      const list = block ? block.closest('ul') : null;
-      if (!block || !list) return;
-      const blocks = Array.from(list.children).filter((el) => el.hasAttribute('wire:sort:item'));
-      const domIndex = blocks.indexOf(block);
-      if (domIndex < 0) return;
-      const currentIndex = pendingIndexFor(featureId) ?? domIndex;
-      const newIndex = Math.max(0, Math.min(blocks.length - 1, currentIndex + delta));
-      if (newIndex === currentIndex) return;
+      const el = kanban ? active.closest('li[wire\\:sort\\:item]') : active.closest('[data-board-feature-card]');
+      const list = el ? el.parentElement : null;
+      if (!el || !list) return null;
+      if (!kanban) return { el, list, event: 'board-feature-reorder', detail: { featureId } };
       const statusValue = list.getAttribute('wire:sort:group-id');
-      if (!statusValue) return;
-      setPendingIndex(featureId, newIndex);
-      window.dispatchEvent(new CustomEvent('kanban-feature-reorder', { detail: { featureId, position: newIndex, statusValue } }));
-      return;
+      return statusValue ? { el, list, event: 'kanban-feature-reorder', detail: { featureId, statusValue } } : null;
     }
 
     const taskId = active.getAttribute('wire:sort:item');
     const list = active.closest('ul');
-    if (!taskId || !list) return;
-    // Match Livewire's own wire:sort indexing: only elements carrying
-    // wire:sort:item count toward position (feature headers don't).
-    const tasks = Array.from(list.children).filter((el) => el.hasAttribute('wire:sort:item'));
-    const domIndex = tasks.indexOf(active);
-    if (domIndex < 0) return;
-    const currentIndex = pendingIndexFor(taskId) ?? domIndex;
-    const newIndex = Math.max(0, Math.min(tasks.length - 1, currentIndex + delta));
-    if (newIndex === currentIndex) return;
+    if (!taskId || !list) return null;
+    if (!kanban) return { el: active, list, event: 'board-task-reorder', detail: { taskId } };
     const statusValue = list.getAttribute('wire:sort:group-id');
-    if (!statusValue) return;
-    setPendingIndex(taskId, newIndex);
-    window.dispatchEvent(new CustomEvent('kanban-task-reorder', { detail: { taskId, position: newIndex, statusValue } }));
+    return statusValue ? { el: active, list, event: 'kanban-task-reorder', detail: { taskId, statusValue } } : null;
   }
+
+  // where: -1 / 1 for one step, 'start' / 'end' for the very top / bottom.
+  function moveReorderItem(kanban, where) {
+    const active = currentActive();
+    if (!active) return;
+    const target = reorderTarget(active, kanban);
+    if (!target) return;
+
+    const siblings = reorderSiblings(target.list);
+    const index = siblings.indexOf(target.el);
+    if (index < 0) return;
+    const last = siblings.length - 1;
+    const newIndex = where === 'start' ? 0 : where === 'end' ? last : Math.max(0, Math.min(last, index + where));
+    if (newIndex === index) return;
+
+    if (!boardReorder || boardReorder.el !== target.el) {
+      commitBoardReorder();
+      boardReorder = { ...target, startIndex: index };
+    }
+    target.list.insertBefore(target.el, newIndex < index ? siblings[newIndex] : siblings[newIndex].nextSibling);
+    target.el.scrollIntoView({ block: 'nearest' });
+  }
+
+  // Shift released: tell the server where the item ended up.
+  function commitBoardReorder() {
+    const reorder = boardReorder;
+    if (!reorder) return;
+    boardReorder = null;
+    const position = reorderSiblings(reorder.list).indexOf(reorder.el);
+    if (position < 0 || position === reorder.startIndex) return;
+    window.dispatchEvent(new CustomEvent(reorder.event, { detail: { ...reorder.detail, position } }));
+  }
+
+  window.addEventListener('keyup', (e) => { if (e.key === 'Shift') commitBoardReorder(); });
+  window.addEventListener('blur', commitBoardReorder);
 
   function toggleActiveFeatureCollapse() {
     const active = currentActive();
@@ -714,25 +704,30 @@
       if (mode === 'kanban') {
         if (e.key === 'ArrowUp') {
           e.preventDefault(); handled = true;
-          if (e.shiftKey) moveKanbanItem(-1); else moveInKanbanColumn(-1);
+          if (e.shiftKey) moveReorderItem(true, -1); else moveInKanbanColumn(-1);
         }
         if (e.key === 'ArrowDown') {
           e.preventDefault(); handled = true;
-          if (e.shiftKey) moveKanbanItem(1); else moveInKanbanColumn(1);
+          if (e.shiftKey) moveReorderItem(true, 1); else moveInKanbanColumn(1);
         }
         if (e.key === 'ArrowLeft')  { e.preventDefault(); handled = true; moveKanbanColumn(-1); }
         if (e.key === 'ArrowRight') { e.preventDefault(); handled = true; moveKanbanColumn(1); }
       } else {
         if (e.key === 'ArrowUp') {
           e.preventDefault(); handled = true;
-          if (e.shiftKey && mode === 'board') moveBoardItem(-1);
+          if (e.shiftKey && mode === 'board') moveReorderItem(false, -1);
           else moveSelection(-1);
         }
         if (e.key === 'ArrowDown') {
           e.preventDefault(); handled = true;
-          if (e.shiftKey && mode === 'board') moveBoardItem(1);
+          if (e.shiftKey && mode === 'board') moveReorderItem(false, 1);
           else moveSelection(1);
         }
+      }
+
+      if (e.shiftKey && (e.key === 'Home' || e.key === 'End') && (mode === 'board' || mode === 'kanban')) {
+        e.preventDefault(); handled = true;
+        moveReorderItem(mode === 'kanban', e.key === 'Home' ? 'start' : 'end');
       }
 
       if (e.key === 'Enter') { e.preventDefault(); handled = true; openActiveTask(); }
