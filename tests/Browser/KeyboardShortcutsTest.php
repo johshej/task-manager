@@ -72,6 +72,25 @@ test('kanban tasks within a feature are reorderable with the keyboard', function
         ->assertSeeInOrder(['Second Task', 'First Task']);
 });
 
+test('shift and end moves a kanban task straight to the bottom and shift and home to the top', function () {
+    $epic = Epic::factory()->create(['status' => EpicStatus::Active]);
+    $feature = Feature::factory()->for($epic)->create();
+    Task::factory()->for($feature)->create(['title' => 'First Task', 'status' => TaskStatus::Todo, 'order_index' => 0]);
+    Task::factory()->for($feature)->create(['title' => 'Second Task', 'status' => TaskStatus::Todo, 'order_index' => 1]);
+    Task::factory()->for($feature)->create(['title' => 'Third Task', 'status' => TaskStatus::Todo, 'order_index' => 2]);
+
+    $page = visit(route('epics.board.kanban', $epic));
+
+    $page->assertNoJavaScriptErrors()
+        ->click('First Task')
+        ->keys('body', ['{Shift}', 'End'])
+        ->wait(0.5)
+        ->assertSeeInOrder(['Second Task', 'Third Task', 'First Task'])
+        ->keys('body', ['{Shift}', 'Home'])
+        ->wait(0.5)
+        ->assertSeeInOrder(['First Task', 'Second Task', 'Third Task']);
+});
+
 // ── Test matrices ─────────────────────────────────────────────────────────────
 
 /** A matrix with two contexts and two scenarios, opened from the epic board so that Escape has a page to go back to. */
