@@ -88,6 +88,7 @@
             <div><kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">e</kbd> &nbsp; Edit selected</div>
             <div><kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">n</kbd> / <kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">+</kbd> &nbsp; New epic</div>
             <div><kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">f</kbd> &nbsp; Toggle filters</div>
+            <div><kbd style="background:#27272a;border:1px solid #52525b;border-radius:4px;padding:1px 5px">/</kbd> &nbsp; Search epics</div>
           </div>
           <div>
             <div style="font-weight:600;color:#a1a1aa;font-size:11px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Epic board</div>
@@ -653,6 +654,24 @@
     if (e.key === 'Enter' && t && t.tagName === 'INPUT' && (t.type === 'checkbox' || t.type === 'radio')) click(dialog.querySelector('[data-save-btn]'));
   }
 
+  // ── Search field ──────────────────────────────────────────────────────────
+
+  // Escape clears the search, then leaves the field; ArrowDown leaves it for the first result.
+  function handleSearchInputKeys(e) {
+    const input = e.target;
+    if (!input || !input.matches || !input.matches('[data-search-input] input, input[data-search-input]')) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (input.value) { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); }
+      else { input.blur(); }
+    }
+    if (e.key === 'ArrowDown' || e.key === 'Enter') {
+      e.preventDefault();
+      input.blur();
+      selectFirst('[data-list="epics"]');
+    }
+  }
+
   // ── Per-view handlers ─────────────────────────────────────────────────────
 
   function handlePerView(e) {
@@ -679,6 +698,10 @@
         if (a) { const btn = a.querySelector('[data-edit-btn]'); if (btn) btn.click(); }
       }
       if (e.key === 'n' || e.key === '+' || e.code === 'Equal') { e.preventDefault(); handled = true; shortcut('new-epic'); }
+      if (e.key === '/') {
+        const input = document.querySelector('[data-search-input] input, input[data-search-input]');
+        if (input) { e.preventDefault(); handled = true; input.focus(); input.select(); }
+      }
       if (e.key === 'f') {
         e.preventDefault(); handled = true;
         if (isFilterOpen()) { closeFilter(); } else { openFilter(); }
@@ -891,7 +914,7 @@
       return;
     }
 
-    if (isTyping(e)) return;
+    if (isTyping(e)) { handleSearchInputKeys(e); return; }
 
     if (e.key === '?') { e.preventDefault(); showHelp(); return; }
 
