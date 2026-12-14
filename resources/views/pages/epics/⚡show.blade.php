@@ -12,12 +12,17 @@ use App\Models\FeatureHistory;
 use App\Models\FeatureTemplate;
 use App\Models\Task;
 use App\Models\TaskHistory;
+use App\Models\Team;
 use App\Models\User;
+use App\Rules\AssignableUser;
+use App\Support\TeamAccess;
 use App\Services\FeatureTemplateApplier;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Title;
@@ -96,6 +101,7 @@ new #[Title('Epic Board')] class extends Component {
     public string $editEpicAiMode = '';
     public string $editEpicEnvironment = '';
     public string $editEpicAssignedTo = '';
+    public array $editEpicTeamIds = [];
     public bool $editEpicNewFeaturesToTop = false;
     public bool $editEpicNewTasksToTop = false;
 
@@ -190,6 +196,7 @@ new #[Title('Epic Board')] class extends Component {
         $this->editEpicAiMode = $this->epic->ai_mode ?? '';
         $this->editEpicEnvironment = $this->epic->environment ?? '';
         $this->editEpicAssignedTo = $this->epic->assigned_to ?? '';
+        $this->editEpicTeamIds = $this->epic->teams()->whereIn('teams.id', TeamAccess::teamIds(auth()->user()))->pluck('teams.id')->all();
         $this->editEpicNewFeaturesToTop = $this->epic->new_features_to_top;
         $this->editEpicNewTasksToTop = $this->epic->new_tasks_to_top;
         $this->modal('edit-epic')->show();
@@ -210,7 +217,9 @@ new #[Title('Epic Board')] class extends Component {
             'editEpicTdd' => ['nullable', 'in:0,1'],
             'editEpicAiMode' => ['nullable', 'string'],
             'editEpicEnvironment' => ['nullable', 'string', 'max:100'],
-            'editEpicAssignedTo' => ['nullable', 'uuid', 'exists:users,id'],
+            'editEpicAssignedTo' => ['nullable', 'uuid', new AssignableUser],
+            'editEpicTeamIds' => ['required', 'array', 'min:1'],
+            'editEpicTeamIds.*' => ['uuid', Rule::in($this->userTeams->pluck('id')->all())],
             'editEpicNewFeaturesToTop' => ['boolean'],
             'editEpicNewTasksToTop' => ['boolean'],
         ]);
@@ -227,6 +236,8 @@ new #[Title('Epic Board')] class extends Component {
             'new_features_to_top' => $this->editEpicNewFeaturesToTop,
             'new_tasks_to_top' => $this->editEpicNewTasksToTop,
         ]);
+
+        $this->epic->syncTeamsAs(auth()->user(), $this->editEpicTeamIds);
 
         $this->epic->refresh();
         Flux::toast(variant: 'success', text: 'Epic updated.');
@@ -269,7 +280,7 @@ new #[Title('Epic Board')] class extends Component {
             'newFeatureTdd' => ['nullable', 'in:0,1'],
             'newFeatureAiMode' => ['nullable', 'string'],
             'newFeatureEnvironment' => ['nullable', 'string', 'max:100'],
-            'newFeatureAssignedTo' => ['nullable', 'uuid', 'exists:users,id'],
+            'newFeatureAssignedTo' => ['nullable', 'uuid', new AssignableUser],
         ]);
 
         $feature = $this->epic->features()->create([
@@ -319,7 +330,7 @@ new #[Title('Epic Board')] class extends Component {
             'editFeatureTdd' => ['nullable', 'in:0,1'],
             'editFeatureAiMode' => ['nullable', 'string'],
             'editFeatureEnvironment' => ['nullable', 'string', 'max:100'],
-            'editFeatureAssignedTo' => ['nullable', 'uuid', 'exists:users,id'],
+            'editFeatureAssignedTo' => ['nullable', 'uuid', new AssignableUser],
         ]);
 
         Feature::findOrFail($this->editingFeatureId)->update([
@@ -411,7 +422,7 @@ new #[Title('Epic Board')] class extends Component {
             'newTaskTdd' => ['nullable', 'in:0,1'],
             'newTaskAiMode' => ['nullable', 'string'],
             'newTaskEnvironment' => ['nullable', 'string', 'max:100'],
-            'newTaskAssignedTo' => ['nullable', 'uuid', 'exists:users,id'],
+            'newTaskAssignedTo' => ['nullable', 'uuid', new AssignableUser],
         ]);
 
         $feature = Feature::findOrFail($this->addingTaskForFeatureId);
@@ -474,7 +485,7 @@ new #[Title('Epic Board')] class extends Component {
             'editTaskTdd' => ['nullable', 'in:0,1'],
             'editTaskAiMode' => ['nullable', 'string'],
             'editTaskEnvironment' => ['nullable', 'string', 'max:100'],
-            'editTaskAssignedTo' => ['nullable', 'uuid', 'exists:users,id'],
+            'editTaskAssignedTo' => ['nullable', 'uuid', new AssignableUser],
         ]);
 
         Task::findOrFail($this->selectedTaskId)->update([
@@ -835,11 +846,20 @@ new #[Title('Epic Board')] class extends Component {
             ->get();
     }
 
-    /** @return Collection<int, User> */
+    /** @return Collection<int, User> The members of the teams the epic belongs to. */
     #[Computed]
     public function assignableUsers(): Collection
     {
-        return User::orderBy('name')->get(['id', 'name']);
+        return User::whereIn('id', DB::table('team_members')->select('user_id')->whereIn('team_id', $this->epic->teams()->select('teams.id')))
+            ->orderBy('name')
+            ->get(['id', 'name']);
+    }
+
+    /** @return Collection<int, Team> */
+    #[Computed]
+    public function userTeams(): Collection
+    {
+        return auth()->user()->teams()->orderBy('name')->get();
     }
 
     /** @return Collection<int, Feature> */
@@ -1390,6 +1410,15 @@ new #[Title('Epic Board')] class extends Component {
                         <flux:select.option value="Other">{{ __('Other') }}</flux:select.option>
                     </flux:select>
                 </div>
+
+                @if ($this->userTeams->count() > 1)
+                    <flux:checkbox.group wire:model="editEpicTeamIds" :label="__('Teams')">
+                        @foreach ($this->userTeams as $userTeam)
+                            <flux:checkbox value="{{ $userTeam->id }}" label="{{ $userTeam->name }}" />
+                        @endforeach
+                    </flux:checkbox.group>
+                    <flux:error name="editEpicTeamIds" />
+                @endif
 
                 <flux:select wire:model="editEpicAssignedTo" :label="__('Assignee')">
                     <flux:select.option value="">{{ __('Unassigned') }}</flux:select.option>

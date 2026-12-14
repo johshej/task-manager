@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\AppendsOrderIndex;
+use App\Concerns\InheritsTeamVisibility;
 use Database\Factories\TestContextFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class TestContext extends Model
 {
     /** @use HasFactory<TestContextFactory> */
-    use AppendsOrderIndex, HasFactory, HasUuids;
+    use AppendsOrderIndex, HasFactory, HasUuids, InheritsTeamVisibility;
 
     protected function casts(): array
     {
@@ -50,5 +51,11 @@ class TestContext extends Model
     public function comments(): BelongsToMany
     {
         return $this->belongsToMany(TestComment::class, 'test_comment_test_context');
+    }
+
+    /** @return array{class-string<Model>, string} */
+    protected static function teamVisibilityParent(): array
+    {
+        return [TestMatrix::class, 'test_matrix_id'];
     }
 }

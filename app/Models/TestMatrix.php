@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\AppendsOrderIndex;
+use App\Concerns\InheritsTeamVisibility;
 use App\Enums\FeatureStatus;
 use App\Enums\TestResultStatus;
 use Database\Factories\TestMatrixFactory;
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 class TestMatrix extends Model
 {
     /** @use HasFactory<TestMatrixFactory> */
-    use AppendsOrderIndex, HasFactory, HasUuids;
+    use AppendsOrderIndex, HasFactory, HasUuids, InheritsTeamVisibility;
 
     protected function casts(): array
     {
@@ -111,5 +112,11 @@ class TestMatrix extends Model
         $untested = (int) ($counts[TestResultStatus::Untested->value] ?? 0);
 
         return ['relevant' => $passed + $failed + $untested, 'passed' => $passed, 'failed' => $failed, 'untested' => $untested];
+    }
+
+    /** @return array{class-string<Model>, string} */
+    protected static function teamVisibilityParent(): array
+    {
+        return [Epic::class, 'epic_id'];
     }
 }

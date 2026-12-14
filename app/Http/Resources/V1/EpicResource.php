@@ -18,6 +18,7 @@ class EpicResource extends JsonResource
             'status' => $this->status,
             'assigned_to' => $this->assigned_to,
             'assigned_ai' => $this->assigned_ai,
+            'team_ids' => $this->teams()->pluck('teams.id'),
             'tdd' => $this->tdd,
             'ai_mode' => $this->ai_mode,
             'environment' => $this->environment,

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\BelongsToTeams;
 use Database\Factories\EpicTemplateFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class EpicTemplate extends Model
 {
     /** @use HasFactory<EpicTemplateFactory> */
-    use HasFactory, HasUuids;
+    use BelongsToTeams, HasFactory, HasUuids;
 
     protected function casts(): array
     {

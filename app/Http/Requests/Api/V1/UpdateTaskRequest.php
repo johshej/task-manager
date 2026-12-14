@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api\V1;
 
 use App\Enums\TaskStatus;
+use App\Rules\AssignableUser;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -22,7 +23,7 @@ class UpdateTaskRequest extends FormRequest
             'description' => ['nullable', 'string'],
             'status' => ['sometimes', Rule::enum(TaskStatus::class)],
             'priority' => ['sometimes', 'integer', 'min:0'],
-            'assigned_to' => ['nullable', 'uuid', 'exists:users,id'],
+            'assigned_to' => ['nullable', 'uuid', new AssignableUser],
             'assigned_ai' => ['nullable', 'string', 'max:255'],
             'order_index' => ['sometimes', 'integer', 'min:0'],
             'tdd' => ['nullable', 'boolean'],

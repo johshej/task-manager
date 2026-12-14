@@ -10,6 +10,7 @@ use App\Models\Epic;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Arr;
 
 class EpicController extends Controller
 {
@@ -26,7 +27,14 @@ class EpicController extends Controller
 
     public function store(StoreEpicRequest $request): EpicResource
     {
-        $epic = Epic::create($request->validated());
+        $data = $request->validated();
+        $teamIds = Arr::pull($data, 'team_ids');
+
+        $epic = Epic::create($data);
+
+        if ($teamIds) {
+            $epic->syncTeamsAs($request->user(), $teamIds);
+        }
 
         return new EpicResource($epic);
     }
@@ -38,7 +46,14 @@ class EpicController extends Controller
 
     public function update(UpdateEpicRequest $request, Epic $epic): EpicResource
     {
-        $epic->update($request->validated());
+        $data = $request->validated();
+        $teamIds = Arr::pull($data, 'team_ids');
+
+        $epic->update($data);
+
+        if ($teamIds) {
+            $epic->syncTeamsAs($request->user(), $teamIds);
+        }
 
         return new EpicResource($epic);
     }

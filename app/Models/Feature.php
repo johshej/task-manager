@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\HasAssignee;
+use App\Concerns\InheritsTeamVisibility;
 use App\Enums\FeatureStatus;
 use App\Observers\FeatureObserver;
 use Database\Factories\FeatureFactory;
@@ -19,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Feature extends Model
 {
     /** @use HasFactory<FeatureFactory> */
-    use HasAssignee, HasFactory, HasUuids;
+    use HasAssignee, HasFactory, HasUuids, InheritsTeamVisibility;
 
     protected function casts(): array
     {
@@ -61,5 +62,11 @@ class Feature extends Model
     public function resolvedEnvironment(): ?string
     {
         return $this->environment ?? $this->epic?->environment;
+    }
+
+    /** @return array{class-string<Model>, string} */
+    protected static function teamVisibilityParent(): array
+    {
+        return [Epic::class, 'epic_id'];
     }
 }

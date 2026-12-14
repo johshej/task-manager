@@ -14,7 +14,7 @@ uses(LazilyRefreshDatabase::class);
 beforeEach(function () {
     $this->user = User::factory()->create();
     $this->token = $this->user->createToken('test')->plainTextToken;
-    $this->feature = Feature::factory()->create();
+    $this->feature = Feature::factory()->forUser($this->user)->create();
 });
 
 test('can retrieve task history', function () {

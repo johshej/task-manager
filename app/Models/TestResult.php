@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\InheritsTeamVisibility;
 use App\Enums\TestResultStatus;
 use Database\Factories\TestResultFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class TestResult extends Model
 {
     /** @use HasFactory<TestResultFactory> */
-    use HasFactory, HasUuids;
+    use HasFactory, HasUuids, InheritsTeamVisibility;
 
     protected static function booted(): void
     {
@@ -49,5 +50,11 @@ class TestResult extends Model
     public function context(): BelongsTo
     {
         return $this->belongsTo(TestContext::class, 'test_context_id');
+    }
+
+    /** @return array{class-string<Model>, string} */
+    protected static function teamVisibilityParent(): array
+    {
+        return [TestScenario::class, 'test_scenario_id'];
     }
 }

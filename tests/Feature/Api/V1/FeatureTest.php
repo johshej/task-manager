@@ -11,7 +11,7 @@ uses(LazilyRefreshDatabase::class);
 beforeEach(function () {
     $this->user = User::factory()->create();
     $this->token = $this->user->createToken('test')->plainTextToken;
-    $this->epic = Epic::factory()->create();
+    $this->epic = Epic::factory()->forUser($this->user)->create();
 });
 
 test('can list features for an epic', function () {
@@ -90,7 +90,7 @@ test('feature show returns 404 for unknown id', function () {
 });
 
 test('feature show includes resolved inherited fields', function () {
-    $epic = Epic::factory()->create(['environment' => 'Production', 'tdd' => true]);
+    $epic = Epic::factory()->forUser($this->user)->create(['environment' => 'Production', 'tdd' => true]);
     $feature = Feature::factory()->for($epic)->create(['environment' => null, 'tdd' => null]);
 
     $this->withToken($this->token)

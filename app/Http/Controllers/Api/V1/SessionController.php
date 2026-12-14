@@ -4,6 +4,10 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\ClaudeSession;
+use App\Models\Epic;
+use App\Models\Feature;
+use App\Models\Task;
+use App\Rules\VisibleRecord;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -15,9 +19,9 @@ class SessionController extends Controller
         $validated = $request->validate([
             'daemon_url' => ['required', 'url'],
             'project_path' => ['required', 'string', 'max:500'],
-            'epic_id' => ['nullable', 'uuid', 'exists:epics,id'],
-            'feature_id' => ['nullable', 'uuid', 'exists:features,id'],
-            'task_id' => ['nullable', 'uuid', 'exists:tasks,id'],
+            'epic_id' => ['nullable', 'uuid', new VisibleRecord(Epic::class)],
+            'feature_id' => ['nullable', 'uuid', new VisibleRecord(Feature::class)],
+            'task_id' => ['nullable', 'uuid', new VisibleRecord(Task::class)],
         ]);
 
         $session = ClaudeSession::create([

@@ -17,7 +17,7 @@ test('unauthenticated requests are rejected', function () {
 });
 
 test('can list epics', function () {
-    Epic::factory()->count(3)->create();
+    Epic::factory()->forUser($this->user)->count(3)->create();
 
     $this->withToken($this->token)
         ->getJson('/api/v1/epics')
@@ -47,7 +47,7 @@ test('epic creation requires a name', function () {
 });
 
 test('can show an epic', function () {
-    $epic = Epic::factory()->create();
+    $epic = Epic::factory()->forUser($this->user)->create();
 
     $this->withToken($this->token)
         ->getJson("/api/v1/epics/{$epic->id}")
@@ -56,7 +56,7 @@ test('can show an epic', function () {
 });
 
 test('can update an epic', function () {
-    $epic = Epic::factory()->create();
+    $epic = Epic::factory()->forUser($this->user)->create();
 
     $this->withToken($this->token)
         ->putJson("/api/v1/epics/{$epic->id}", ['name' => 'Updated'])
@@ -67,7 +67,7 @@ test('can update an epic', function () {
 });
 
 test('can update an epic ai_mode, tdd, and environment', function () {
-    $epic = Epic::factory()->create();
+    $epic = Epic::factory()->forUser($this->user)->create();
 
     $this->withToken($this->token)
         ->putJson("/api/v1/epics/{$epic->id}", [
@@ -89,7 +89,7 @@ test('can update an epic ai_mode, tdd, and environment', function () {
 });
 
 test('shows the new feature/task position settings', function () {
-    $epic = Epic::factory()->create(['new_features_to_top' => true, 'new_tasks_to_top' => false]);
+    $epic = Epic::factory()->forUser($this->user)->create(['new_features_to_top' => true, 'new_tasks_to_top' => false]);
 
     $this->withToken($this->token)
         ->getJson("/api/v1/epics/{$epic->id}")
@@ -99,7 +99,7 @@ test('shows the new feature/task position settings', function () {
 });
 
 test('can delete an epic', function () {
-    $epic = Epic::factory()->create();
+    $epic = Epic::factory()->forUser($this->user)->create();
 
     $this->withToken($this->token)
         ->deleteJson("/api/v1/epics/{$epic->id}")
@@ -124,9 +124,9 @@ test('epic status must be valid enum value', function () {
 // ── Repository URL filter ─────────────────────────────────────────────────────
 
 test('can filter epics by repository url', function () {
-    Epic::factory()->create(['repository_url' => 'git@github.com:user/target.git']);
-    Epic::factory()->create(['repository_url' => 'git@github.com:user/other.git']);
-    Epic::factory()->create(['repository_url' => null]);
+    Epic::factory()->forUser($this->user)->create(['repository_url' => 'git@github.com:user/target.git']);
+    Epic::factory()->forUser($this->user)->create(['repository_url' => 'git@github.com:user/other.git']);
+    Epic::factory()->forUser($this->user)->create(['repository_url' => null]);
 
     $this->withToken($this->token)
         ->getJson('/api/v1/epics?repository_url='.urlencode('git@github.com:user/target.git'))
@@ -136,7 +136,7 @@ test('can filter epics by repository url', function () {
 });
 
 test('returns empty when no epic matches repository url', function () {
-    Epic::factory()->create(['repository_url' => 'git@github.com:user/other.git']);
+    Epic::factory()->forUser($this->user)->create(['repository_url' => 'git@github.com:user/other.git']);
 
     $this->withToken($this->token)
         ->getJson('/api/v1/epics?repository_url='.urlencode('git@github.com:user/missing.git'))
@@ -145,7 +145,7 @@ test('returns empty when no epic matches repository url', function () {
 });
 
 test('listing without filter returns all epics', function () {
-    Epic::factory()->count(3)->create();
+    Epic::factory()->forUser($this->user)->count(3)->create();
 
     $this->withToken($this->token)
         ->getJson('/api/v1/epics')

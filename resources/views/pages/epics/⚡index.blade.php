@@ -5,11 +5,15 @@ use App\Enums\FeatureStatus;
 use App\Models\Epic;
 use App\Models\EpicTemplate;
 use App\Models\FeatureTemplate;
+use App\Models\Team;
 use App\Models\User;
+use App\Rules\AssignableUser;
+use App\Support\TeamAccess;
 use App\Services\FeatureTemplateApplier;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -22,6 +26,7 @@ new #[Title('Epics')] class extends Component {
     public string $aiMode = '';
     public string $environment = '';
     public string $assignedTo = '';
+    public array $teamIds = [];
     public ?string $selectedEpicTemplateId = null;
     public string $search = '';
     public array $filterStatuses = [];
@@ -57,6 +62,7 @@ new #[Title('Epics')] class extends Component {
     {
         $this->aiMode = self::defaultAiMode();
         $this->assignedTo = (string) auth()->id();
+        $this->teamIds = $this->defaultTeamIds();
 
         $prefs = auth()->user()?->preferences ?? [];
         $this->filterStatuses = $prefs['epics_filter_statuses'] ?? [EpicStatus::New->value, EpicStatus::Active->value];
@@ -121,7 +127,9 @@ new #[Title('Epics')] class extends Component {
             'tdd' => ['nullable', 'in:0,1'],
             'aiMode' => ['nullable', 'string'],
             'environment' => ['nullable', 'string', 'max:100'],
-            'assignedTo' => ['nullable', 'uuid', 'exists:users,id'],
+            'assignedTo' => ['nullable', 'uuid', new AssignableUser],
+            'teamIds' => ['required', 'array', 'min:1'],
+            'teamIds.*' => ['uuid', Rule::in($this->userTeams->pluck('id')->all())],
         ]);
 
         $epic = Epic::create([
@@ -135,6 +143,8 @@ new #[Title('Epics')] class extends Component {
             'environment' => $this->environment ?: null,
             'assigned_to' => $this->assignedTo ?: null,
         ]);
+
+        $epic->syncTeamsAs(auth()->user(), $this->teamIds);
 
         if ($this->selectedEpicTemplateId) {
             $epicTemplate = EpicTemplate::findOrFail($this->selectedEpicTemplateId);
@@ -159,6 +169,7 @@ new #[Title('Epics')] class extends Component {
 
         $this->reset('name', 'description', 'repositoryUrl', 'tdd', 'environment', 'selectedEpicTemplateId');
         $this->aiMode = self::defaultAiMode();
+        $this->teamIds = $this->defaultTeamIds();
         $this->modal('create-epic')->close();
         Flux::toast(variant: 'success', text: 'Epic created.');
     }
@@ -252,7 +263,22 @@ new #[Title('Epics')] class extends Component {
     #[Computed]
     public function assignableUsers(): Collection
     {
-        return User::orderBy('name')->get(['id', 'name']);
+        return User::whereIn('id', TeamAccess::colleagueIds(auth()->user()))->orderBy('name')->get(['id', 'name']);
+    }
+
+    /** @return Collection<int, Team> */
+    #[Computed]
+    public function userTeams(): Collection
+    {
+        return auth()->user()->teams()->orderBy('name')->get();
+    }
+
+    /** @return array<int, string> The active team in the team switcher: where a new epic goes unless told otherwise. */
+    private function defaultTeamIds(): array
+    {
+        $team = TeamAccess::defaultTeam(auth()->user());
+
+        return $team ? [$team->id] : [];
     }
 
     /** @return Collection<int, Epic> */
@@ -260,7 +286,7 @@ new #[Title('Epics')] class extends Component {
     public function epics(): Collection
     {
         return Epic::withCount('features')
-            ->with('assignee')
+            ->with('assignee', 'teams')
             ->when(count($this->filterStatuses), fn ($q) => $q->whereIn('status', $this->filterStatuses))
             ->when(trim($this->search) !== '', fn ($q) => $q->where(fn ($q) => $q
                 ->where('name', 'like', '%'.trim($this->search).'%')
@@ -413,6 +439,11 @@ new #[Title('Epics')] class extends Component {
                             <flux:badge color="zinc" size="sm">{{ $epic->environment }}</flux:badge>
                         @endif
                         <x-assignee-badge :item="$epic" />
+                        @if ($this->userTeams->count() > 1)
+                            @foreach ($epic->teams->whereIn('id', $this->userTeams->pluck('id')) as $epicTeam)
+                                <flux:badge color="zinc" size="sm" icon="users">{{ $epicTeam->name }}</flux:badge>
+                            @endforeach
+                        @endif
                         <flux:text class="text-sm text-zinc-400">
                             {{ $epic->features_count }} {{ Str::plural('feature', $epic->features_count) }}
                         </flux:text>
@@ -499,6 +530,15 @@ new #[Title('Epics')] class extends Component {
                     <flux:select.option value="Other">{{ __('Other') }}</flux:select.option>
                 </flux:select>
             </div>
+
+            @if ($this->userTeams->count() > 1)
+                <flux:checkbox.group wire:model="teamIds" :label="__('Teams')">
+                    @foreach ($this->userTeams as $userTeam)
+                        <flux:checkbox value="{{ $userTeam->id }}" label="{{ $userTeam->name }}" />
+                    @endforeach
+                </flux:checkbox.group>
+                <flux:error name="teamIds" />
+            @endif
 
             <flux:select wire:model="assignedTo" :label="__('Assignee')">
                 @foreach ($this->assignableUsers as $assignableUser)

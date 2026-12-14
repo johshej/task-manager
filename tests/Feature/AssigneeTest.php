@@ -16,7 +16,7 @@ uses(LazilyRefreshDatabase::class);
 beforeEach(function () {
     $this->user = User::factory()->create(['name' => 'Alice Example']);
     $this->token = $this->user->createToken('test')->plainTextToken;
-    $this->epic = Epic::factory()->create();
+    $this->epic = Epic::factory()->forUser($this->user)->create();
     $this->feature = Feature::factory()->for($this->epic)->create(['status' => FeatureStatus::Todo, 'assigned_to' => null]);
 });
 
@@ -36,6 +36,7 @@ test('a feature created through the api is assigned to the logged in user', func
 
 test('an explicit assignee is kept when creating a task', function () {
     $other = User::factory()->create();
+    joinTeamOf($other, $this->user);
 
     $this->withToken($this->token)
         ->postJson('/api/v1/tasks', ['feature_id' => $this->feature->id, 'title' => 'New task', 'status' => 'todo', 'order_index' => 0, 'assigned_to' => $other->id])
@@ -108,6 +109,7 @@ test('a feature can be assigned and the ai goes off it when it is done', functio
 
 test('assigning a feature is recorded in its history', function () {
     $other = User::factory()->create();
+    joinTeamOf($other, $this->user);
 
     $this->withToken($this->token)
         ->putJson("/api/v1/features/{$this->feature->id}", ['assigned_to' => $other->id])
@@ -140,6 +142,7 @@ test('the add task and add feature forms default to the logged in user', functio
 
 test('a task created on the board is assigned to the chosen user', function () {
     $other = User::factory()->create();
+    joinTeamOf($other, $this->user);
     $this->actingAs($this->user);
 
     Livewire::test('pages::epics.⚡show', ['epic' => $this->epic])
@@ -154,6 +157,7 @@ test('a task created on the board is assigned to the chosen user', function () {
 
 test('a task and a feature can be reassigned and unassigned on the board', function () {
     $other = User::factory()->create();
+    joinTeamOf($other, $this->user);
     $task = Task::factory()->for($this->feature)->create(['assigned_to' => $this->user->id, 'status' => TaskStatus::Todo]);
     $this->actingAs($this->user);
 
@@ -191,6 +195,7 @@ test('an epic created through the api is assigned to the logged in user', functi
 
 test('an epic can be assigned through the api and its history records it', function () {
     $other = User::factory()->create();
+    joinTeamOf($other, $this->user);
 
     $this->withToken($this->token)
         ->putJson("/api/v1/epics/{$this->epic->id}", ['assigned_to' => $other->id])
@@ -201,7 +206,7 @@ test('an epic can be assigned through the api and its history records it', funct
 });
 
 test('the epics page shows the assignee and defaults new epics to the logged in user', function () {
-    Epic::factory()->create(['name' => 'Assigned epic', 'assigned_to' => $this->user->id, 'status' => EpicStatus::Active]);
+    Epic::factory()->forUser($this->user)->create(['name' => 'Assigned epic', 'assigned_to' => $this->user->id, 'status' => EpicStatus::Active]);
     $this->actingAs($this->user);
 
     Livewire::test('pages::epics.⚡index')
@@ -211,6 +216,7 @@ test('the epics page shows the assignee and defaults new epics to the logged in 
 
 test('an epic created on the epics page is assigned to the chosen user', function () {
     $other = User::factory()->create();
+    joinTeamOf($other, $this->user);
     $this->actingAs($this->user);
 
     Livewire::test('pages::epics.⚡index')
@@ -224,7 +230,8 @@ test('an epic created on the epics page is assigned to the chosen user', functio
 
 test('an epic can be reassigned and unassigned on its board', function () {
     $other = User::factory()->create();
-    $epic = Epic::factory()->create(['assigned_to' => $this->user->id, 'status' => EpicStatus::Active]);
+    joinTeamOf($other, $this->user);
+    $epic = Epic::factory()->forUser($this->user)->create(['assigned_to' => $this->user->id, 'status' => EpicStatus::Active]);
     $this->actingAs($this->user);
 
     Livewire::test('pages::epics.⚡show', ['epic' => $epic])

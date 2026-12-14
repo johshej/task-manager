@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\HasAssignee;
+use App\Concerns\InheritsTeamVisibility;
 use App\Enums\TaskStatus;
 use App\Observers\TaskObserver;
 use Database\Factories\TaskFactory;
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Task extends Model
 {
     /** @use HasFactory<TaskFactory> */
-    use HasAssignee, HasFactory, HasUuids;
+    use HasAssignee, HasFactory, HasUuids, InheritsTeamVisibility;
 
     protected function casts(): array
     {
@@ -63,5 +64,11 @@ class Task extends Model
     public function resolvedEnvironment(): ?string
     {
         return $this->environment ?? $this->feature?->environment ?? $this->feature?->epic?->environment;
+    }
+
+    /** @return array{class-string<Model>, string} */
+    protected static function teamVisibilityParent(): array
+    {
+        return [Feature::class, 'feature_id'];
     }
 }
