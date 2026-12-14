@@ -30,3 +30,16 @@ test('dashboard links to templates', function () {
 
     $response->assertSee(route('templates'), false);
 });
+
+test('the left menu has no repository or documentation links', function () {
+    $user = User::factory()->create();
+
+    $this
+        ->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Epics')
+        ->assertDontSee('Repository')
+        ->assertDontSee('Documentation')
+        ->assertDontSee('github.com/laravel/livewire-starter-kit', false);
+});
