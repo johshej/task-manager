@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\AppendsOrderIndex;
+use App\Concerns\InheritsTeamVisibility;
 use Database\Factories\TestScenarioFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class TestScenario extends Model
 {
     /** @use HasFactory<TestScenarioFactory> */
-    use AppendsOrderIndex, HasFactory, HasUuids;
+    use AppendsOrderIndex, HasFactory, HasUuids, InheritsTeamVisibility;
 
     protected function casts(): array
     {
@@ -54,5 +55,11 @@ class TestScenario extends Model
     public function comments(): HasMany
     {
         return $this->hasMany(TestComment::class);
+    }
+
+    /** @return array{class-string<Model>, string} */
+    protected static function teamVisibilityParent(): array
+    {
+        return [TestMatrix::class, 'test_matrix_id'];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\InheritsTeamVisibility;
 use Database\Factories\FeatureTemplateTaskFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class FeatureTemplateTask extends Model
 {
     /** @use HasFactory<FeatureTemplateTaskFactory> */
-    use HasFactory, HasUuids;
+    use HasFactory, HasUuids, InheritsTeamVisibility;
 
     protected function casts(): array
     {
@@ -28,5 +29,11 @@ class FeatureTemplateTask extends Model
     public function featureTemplate(): BelongsTo
     {
         return $this->belongsTo(FeatureTemplate::class);
+    }
+
+    /** @return array{class-string<Model>, string} */
+    protected static function teamVisibilityParent(): array
+    {
+        return [FeatureTemplate::class, 'feature_template_id'];
     }
 }

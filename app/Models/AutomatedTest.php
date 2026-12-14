@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\AppendsOrderIndex;
+use App\Concerns\InheritsTeamVisibility;
 use Database\Factories\AutomatedTestFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -17,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class AutomatedTest extends Model
 {
     /** @use HasFactory<AutomatedTestFactory> */
-    use AppendsOrderIndex, HasFactory, HasUuids;
+    use AppendsOrderIndex, HasFactory, HasUuids, InheritsTeamVisibility;
 
     protected function casts(): array
     {
@@ -35,5 +36,11 @@ class AutomatedTest extends Model
     public function scenario(): BelongsTo
     {
         return $this->belongsTo(TestScenario::class, 'test_scenario_id');
+    }
+
+    /** @return array{class-string<Model>, string} */
+    protected static function teamVisibilityParent(): array
+    {
+        return [TestScenario::class, 'test_scenario_id'];
     }
 }

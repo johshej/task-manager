@@ -9,7 +9,7 @@ use App\Models\User;
 beforeEach(function () {
     $this->user = User::factory()->create();
     $this->token = $this->user->createToken('test')->plainTextToken;
-    $this->epic = Epic::factory()->create();
+    $this->epic = Epic::factory()->forUser($this->user)->create();
     $this->feature = Feature::factory()->for($this->epic)->create();
 });
 

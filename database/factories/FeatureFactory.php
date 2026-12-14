@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Enums\FeatureStatus;
 use App\Models\Epic;
 use App\Models\Feature;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -12,6 +13,12 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  */
 class FeatureFactory extends Factory
 {
+    /** The feature's epic belongs to the user's active team, so that the user can see it. */
+    public function forUser(User $user): static
+    {
+        return $this->for(Epic::factory()->forUser($user));
+    }
+
     /** @return array<string, mixed> */
     public function definition(): array
     {

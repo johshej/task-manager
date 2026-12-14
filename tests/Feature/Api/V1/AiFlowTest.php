@@ -58,7 +58,7 @@ test('ai agent epic creation rejects invalid repository URL', function () {
 // ── Task history attribution ──────────────────────────────────────────────────
 
 test('ai agent task creation is attributed to ai in history', function () {
-    $feature = Feature::factory()->create();
+    $feature = Feature::factory()->forUser($this->user)->create();
 
     $this->withToken($this->aiToken->plainTextToken)
         ->postJson('/api/v1/tasks', [
@@ -78,7 +78,7 @@ test('ai agent task creation is attributed to ai in history', function () {
 });
 
 test('ai agent status update is attributed to ai in history', function () {
-    $task = Task::factory()->todo()->create();
+    $task = Task::factory()->forUser($this->user)->todo()->create();
 
     $this->withToken($this->aiToken->plainTextToken)
         ->patchJson("/api/v1/tasks/{$task->id}/status", ['status' => TaskStatus::Active->value])
@@ -92,7 +92,7 @@ test('ai agent status update is attributed to ai in history', function () {
 });
 
 test('ai agent priority update is attributed to ai in history', function () {
-    $task = Task::factory()->create(['priority' => 3]);
+    $task = Task::factory()->forUser($this->user)->create(['priority' => 3]);
 
     $this->withToken($this->aiToken->plainTextToken)
         ->patchJson("/api/v1/tasks/{$task->id}/priority", ['priority' => 8])
@@ -106,7 +106,7 @@ test('ai agent priority update is attributed to ai in history', function () {
 });
 
 test('task last_change reflects ai actor after ai status update', function () {
-    $task = Task::factory()->todo()->create();
+    $task = Task::factory()->forUser($this->user)->todo()->create();
 
     $this->withToken($this->aiToken->plainTextToken)
         ->patchJson("/api/v1/tasks/{$task->id}/status", ['status' => TaskStatus::Done->value]);
@@ -121,7 +121,7 @@ test('task last_change reflects ai actor after ai status update', function () {
 
 test('history correctly distinguishes ai and user entries on the same task', function () {
     $userToken = $this->user->createToken('user-client')->plainTextToken;
-    $task = Task::factory()->todo()->create(['priority' => 3]);
+    $task = Task::factory()->forUser($this->user)->todo()->create(['priority' => 3]);
 
     $this->withToken($this->aiToken->plainTextToken)
         ->patchJson("/api/v1/tasks/{$task->id}/status", ['status' => TaskStatus::Active->value])
@@ -198,7 +198,7 @@ test('end-to-end: ai agent creates epic, feature, task, and progresses task to d
 });
 
 test('ai task history is readable via the history api endpoint', function () {
-    $task = Task::factory()->todo()->create();
+    $task = Task::factory()->forUser($this->user)->todo()->create();
 
     $this->withToken($this->aiToken->plainTextToken)
         ->patchJson("/api/v1/tasks/{$task->id}/status", ['status' => TaskStatus::Active->value]);

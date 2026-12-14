@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Models\Feature;
+use App\Rules\VisibleRecord;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -18,7 +20,7 @@ class UpdateTestMatrixRequest extends FormRequest
         return [
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'feature_id' => ['nullable', 'uuid', 'exists:features,id'],
+            'feature_id' => ['nullable', 'uuid', new VisibleRecord(Feature::class)],
             'order_index' => ['nullable', 'integer', 'min:0'],
         ];
     }

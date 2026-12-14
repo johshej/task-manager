@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Models\TestMatrix;
+use App\Rules\VisibleRecord;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -19,7 +21,7 @@ class StoreTestContextRequest extends FormRequest
         $matrixId = $this->input('test_matrix_id');
 
         return [
-            'test_matrix_id' => ['required', 'uuid', 'exists:test_matrices,id'],
+            'test_matrix_id' => ['required', 'uuid', new VisibleRecord(TestMatrix::class)],
             'code' => ['required', 'string', 'max:20', Rule::unique('test_contexts', 'code')->where('test_matrix_id', $matrixId)],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],

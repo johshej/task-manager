@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\InheritsTeamVisibility;
 use Database\Factories\EpicTemplateFeatureFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class EpicTemplateFeature extends Model
 {
     /** @use HasFactory<EpicTemplateFeatureFactory> */
-    use HasFactory, HasUuids;
+    use HasFactory, HasUuids, InheritsTeamVisibility;
 
     protected function casts(): array
     {
@@ -32,5 +33,11 @@ class EpicTemplateFeature extends Model
     public function featureTemplate(): BelongsTo
     {
         return $this->belongsTo(FeatureTemplate::class);
+    }
+
+    /** @return array{class-string<Model>, string} */
+    protected static function teamVisibilityParent(): array
+    {
+        return [EpicTemplate::class, 'epic_template_id'];
     }
 }

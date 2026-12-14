@@ -20,7 +20,7 @@ uses(LazilyRefreshDatabase::class);
 beforeEach(function () {
     $this->user = User::factory()->create();
     $this->token = $this->user->createToken('test')->plainTextToken;
-    $this->epic = Epic::factory()->create();
+    $this->epic = Epic::factory()->forUser($this->user)->create();
     $this->matrix = TestMatrix::factory()->for($this->epic)->create(['name' => 'Roles and devices']);
     $this->grid = app(TestMatrixGrid::class);
 });

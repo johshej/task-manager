@@ -13,7 +13,7 @@ uses(LazilyRefreshDatabase::class);
 beforeEach(function () {
     $this->user = User::factory()->create();
     $this->token = $this->user->createToken('test')->plainTextToken;
-    $this->feature = Feature::factory()->create();
+    $this->feature = Feature::factory()->forUser($this->user)->create();
 });
 
 test('can list tasks for a feature', function () {
@@ -121,6 +121,7 @@ test('can patch task status', function () {
 
 test('can patch task assign', function () {
     $assignee = User::factory()->create();
+    joinTeamOf($assignee, $this->user);
     $task = Task::factory()->for($this->feature)->create();
 
     $this->withToken($this->token)

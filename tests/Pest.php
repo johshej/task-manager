@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\TeamRole;
+use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Tests\TestCase;
 
@@ -47,4 +49,10 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/** Makes the user a member of the other user's active team, so that the two can see and assign each other. */
+function joinTeamOf(User $member, User $teamOwner): void
+{
+    $teamOwner->currentTeam->members()->attach($member, ['role' => TeamRole::Member->value]);
 }

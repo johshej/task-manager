@@ -34,7 +34,7 @@ test('can register a session', function () {
 });
 
 test('can register a session with task context', function () {
-    $task = Task::factory()->create();
+    $task = Task::factory()->forUser($this->user)->create();
 
     $this->withToken($this->token)
         ->postJson('/api/v1/sessions', [

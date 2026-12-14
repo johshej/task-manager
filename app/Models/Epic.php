@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Concerns\BelongsToTeams;
 use App\Concerns\HasAssignee;
 use App\Enums\EpicStatus;
 use App\Observers\EpicObserver;
@@ -18,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Epic extends Model
 {
     /** @use HasFactory<EpicFactory> */
-    use HasAssignee, HasFactory, HasUuids;
+    use BelongsToTeams, HasAssignee, HasFactory, HasUuids;
 
     protected function casts(): array
     {

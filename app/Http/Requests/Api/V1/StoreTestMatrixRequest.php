@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Models\Epic;
+use App\Rules\VisibleRecord;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -16,7 +18,7 @@ class StoreTestMatrixRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'epic_id' => ['required', 'uuid', 'exists:epics,id'],
+            'epic_id' => ['required', 'uuid', new VisibleRecord(Epic::class)],
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'order_index' => ['nullable', 'integer', 'min:0'],
