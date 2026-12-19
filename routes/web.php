@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AttachmentController;
 use App\Http\Middleware\EnsureTeamMembership;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
@@ -24,6 +25,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::livewire('epics/{epic}/test-matrices', 'pages::test-matrices.index')->name('test-matrices');
     Route::livewire('epics/{epic}/test-matrices/{testMatrix}', 'pages::test-matrices.show')->name('test-matrices.show');
+
+    Route::get('attachments/{attachment}', [AttachmentController::class, 'download'])->name('attachments.show');
 
     Route::livewire('templates', 'pages::templates.index')->name('templates');
     Route::livewire('templates/features/{featureTemplate}', 'pages::templates.feature')->name('templates.feature');

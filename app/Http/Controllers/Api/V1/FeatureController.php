@@ -15,11 +15,13 @@ class FeatureController extends Controller
 {
     public function index(Epic $epic): AnonymousResourceCollection
     {
-        return FeatureResource::collection($epic->features()->orderBy('order_index')->get());
+        return FeatureResource::collection($epic->features()->withCount('attachments')->orderBy('order_index')->get());
     }
 
     public function show(Feature $feature): FeatureResource
     {
+        $feature->loadCount('attachments');
+
         return new FeatureResource($feature);
     }
 

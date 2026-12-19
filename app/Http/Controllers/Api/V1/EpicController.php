@@ -16,7 +16,7 @@ class EpicController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
-        $query = Epic::query();
+        $query = Epic::query()->withCount('attachments');
 
         if ($request->filled('repository_url')) {
             $query->where('repository_url', $request->input('repository_url'));
@@ -41,6 +41,8 @@ class EpicController extends Controller
 
     public function show(Epic $epic): EpicResource
     {
+        $epic->loadCount('attachments');
+
         return new EpicResource($epic);
     }
 
