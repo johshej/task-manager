@@ -22,6 +22,7 @@ class TaskResource extends JsonResource
             'priority' => $this->priority,
             'assigned_to' => $this->assigned_to,
             'assigned_ai' => $this->assigned_ai,
+            'attachments_count' => $this->whenCounted('attachments'),
             'order_index' => $this->order_index,
             'tdd' => $this->tdd,
             'ai_mode' => $this->ai_mode,

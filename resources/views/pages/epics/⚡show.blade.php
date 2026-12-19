@@ -1450,6 +1450,10 @@ new #[Title('Epic Board')] class extends Component {
                 </div>
             </form>
 
+            <div class="mt-5 shrink-0">
+                <livewire:attachments kind="epics" :attachable-id="$epic->id" :key="'epic-attachments-'.$epic->id" />
+            </div>
+
             <div class="mt-5 flex shrink-0 justify-end gap-2">
                 <flux:button variant="filled" wire:click="closeEditEpic">{{ __('Cancel') }}</flux:button>
                 <flux:tooltip content="Ctrl+Enter">
@@ -1626,6 +1630,12 @@ new #[Title('Epic Board')] class extends Component {
                     </x-fullscreen-link>
                 </div>
             </form>
+
+            @if ($editingFeatureId)
+                <div class="mt-5 shrink-0">
+                    <livewire:attachments kind="features" :attachable-id="$editingFeatureId" :key="'feature-attachments-'.$editingFeatureId" />
+                </div>
+            @endif
 
             <div class="mt-5 flex shrink-0 items-center justify-between gap-2">
                 <div class="flex gap-2">
@@ -1839,6 +1849,10 @@ new #[Title('Epic Board')] class extends Component {
                             </flux:tooltip>
                         </div>
                     </form>
+                </div>
+
+                <div class="pt-5">
+                    <livewire:attachments kind="tasks" :attachable-id="$this->selectedTask->id" :key="'task-attachments-'.$this->selectedTask->id" />
                 </div>
             </div>
         @endif

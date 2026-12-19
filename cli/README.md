@@ -63,7 +63,15 @@ tm tasks status <id> done
 tm tasks history <id>
 tm tasks note <id> --message "Implemented"
 tm tasks note <id> --metadata '{"message":"done","model":"claude-sonnet-4-6","duration_ms":4500}'
+
+# Attachments: files on an epic, a feature or a task (default: the active task, then the active feature)
+tm attachments list --task <id>
+tm attachments add ~/Downloads/Screenshot.png report.pdf --task <id>
+tm attachments download <attachment-id> --directory ~/Downloads
+tm attachments delete <attachment-id>
 ```
+
+Images, PDF, text, office, LibreOffice and Google documents can be attached, up to 20 MB each.
 
 ## AI agent usage
 

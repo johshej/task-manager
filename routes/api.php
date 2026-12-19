@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\AttachmentController;
 use App\Http\Controllers\Api\V1\AutomatedTestController;
 use App\Http\Controllers\Api\V1\EpicController;
 use App\Http\Controllers\Api\V1\EpicHistoryController;
@@ -50,6 +51,13 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
 
     Route::get('tasks/{task}/history', [TaskHistoryController::class, 'index']);
     Route::post('tasks/{task}/history', [TaskHistoryController::class, 'store']);
+
+    // Files attached to an epic, a feature or a task.
+    Route::get('{kind}/{id}/attachments', [AttachmentController::class, 'index'])->whereIn('kind', array_keys(AttachmentController::KINDS));
+    Route::post('{kind}/{id}/attachments', [AttachmentController::class, 'store'])->whereIn('kind', array_keys(AttachmentController::KINDS));
+    Route::get('attachments/{attachment}', [AttachmentController::class, 'show']);
+    Route::get('attachments/{attachment}/download', [AttachmentController::class, 'download']);
+    Route::delete('attachments/{attachment}', [AttachmentController::class, 'destroy']);
 
     // Test matrices: scenarios as rows, contexts as columns, a result in every cell.
     Route::get('epics/{epic}/test-matrices', [TestMatrixController::class, 'index']);

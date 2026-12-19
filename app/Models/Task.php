@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\HasAssignee;
+use App\Concerns\HasAttachments;
 use App\Concerns\InheritsTeamVisibility;
 use App\Enums\TaskStatus;
 use App\Observers\TaskObserver;
@@ -21,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Task extends Model
 {
     /** @use HasFactory<TaskFactory> */
-    use HasAssignee, HasFactory, HasUuids, InheritsTeamVisibility;
+    use HasAssignee, HasAttachments, HasFactory, HasUuids, InheritsTeamVisibility;
 
     protected function casts(): array
     {

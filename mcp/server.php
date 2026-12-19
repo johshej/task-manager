@@ -33,6 +33,7 @@ declare(strict_types=1);
  *   - test_result_set  — mark a cell passed/failed/untested, relevant or not
  *   - test_comment_*   — list/create/update/delete comments; a comment is a task given to one or more contexts
  *   - automated_test_* — list/create/update/delete the automated tests that cover a scenario
+ *   - attachment_*     — list/add/download/delete the files (screenshots, documents) attached to an epic, a feature or a task
  *   - config_show      — show resolved .task-manager config (token masked)
  */
 const PROTOCOL_VERSION = '2025-06-18';
@@ -152,6 +153,77 @@ function tm_http(array $cfg, string $method, string $path, ?array $body = null):
     }
 
     return is_array($decoded) ? $decoded : ['raw' => $resp];
+}
+
+/** Uploads one local file as a multipart request (the attachments api). */
+function tm_http_upload(array $cfg, string $path, string $filePath, string $name): array
+{
+    $ch = curl_init(rtrim($cfg['URL'], '/').'/api/v1'.$path);
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
+        CURLOPT_TIMEOUT => 300,
+        // An empty Expect header: curl would otherwise ask for a 100-continue, which not every server answers.
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer '.$cfg['TOKEN'], 'Accept: application/json', 'Expect:'],
+        CURLOPT_POSTFIELDS => ['file' => new CURLFile($filePath, null, $name)],
+    ]);
+    $resp = curl_exec($ch);
+    if ($resp === false) {
+        $err = curl_error($ch);
+        curl_close($ch);
+        throw new RuntimeException("HTTP error: $err");
+    }
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    $decoded = json_decode((string) $resp, true);
+    if ($code >= 400) {
+        $msg = is_array($decoded) ? json_encode($decoded) : (string) $resp;
+        throw new RuntimeException("HTTP $code on POST $path: $msg");
+    }
+
+    return is_array($decoded) ? $decoded : ['raw' => $resp];
+}
+
+/** Saves the body of a GET request to a local file. */
+function tm_http_download(array $cfg, string $path, string $targetPath): void
+{
+    $handle = fopen($targetPath, 'wb');
+    if ($handle === false) {
+        throw new RuntimeException("Cannot write $targetPath.");
+    }
+    $ch = curl_init(rtrim($cfg['URL'], '/').'/api/v1'.$path);
+    curl_setopt_array($ch, [
+        CURLOPT_FILE => $handle,
+        CURLOPT_TIMEOUT => 300,
+        CURLOPT_HTTPHEADER => ['Authorization: Bearer '.$cfg['TOKEN'], 'Accept: */*'],
+    ]);
+    $ok = curl_exec($ch);
+    $err = curl_error($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    fclose($handle);
+    if ($ok === false || $code >= 400) {
+        $body = (string) @file_get_contents($targetPath, false, null, 0, 500);
+        @unlink($targetPath);
+        throw new RuntimeException($ok === false ? "HTTP error: $err" : "HTTP $code on GET $path: $body");
+    }
+}
+
+/** The item the attachment tools work on: the epic, feature or task that is given, otherwise the active task or feature. */
+function tm_attachment_target(array $cfg, array $args): array
+{
+    foreach (['task_id' => 'tasks', 'feature_id' => 'features', 'epic_id' => 'epics'] as $key => $kind) {
+        if (! empty($args[$key])) {
+            return [$kind, $args[$key]];
+        }
+    }
+    if (! empty($cfg['ACTIVE_TASK_ID'])) {
+        return ['tasks', $cfg['ACTIVE_TASK_ID']];
+    }
+    if (! empty($cfg['ACTIVE_FEATURE_ID'])) {
+        return ['features', $cfg['ACTIVE_FEATURE_ID']];
+    }
+    throw new RuntimeException('Missing task_id, feature_id or epic_id: pass one, or set ACTIVE_TASK_ID / ACTIVE_FEATURE_ID in .task-manager.');
 }
 
 // ---------------------------------------------------------------------------
@@ -328,6 +400,20 @@ function tm_tools(): array
 
         ['name' => 'automated_test_delete', 'description' => 'Remove an automated test from a scenario.',
             'inputSchema' => ['type' => 'object', 'required' => ['automated_test_id'], 'properties' => ['automated_test_id' => ['type' => 'string'], 'cwd' => $cwdProp]]],
+
+        ['name' => 'attachment_list', 'description' => 'List the files attached to a task, a feature or an epic (give task_id, feature_id or epic_id; defaults to the active task, then the active feature). Each has an id, name, mime_type, size and download_url. Use attachment_download to read one.',
+            'inputSchema' => ['type' => 'object', 'properties' => ['task_id' => $idProp, 'feature_id' => $idProp, 'epic_id' => $idProp, 'cwd' => $cwdProp]]],
+
+        ['name' => 'attachment_add', 'description' => 'Attach a local file (a screenshot, PDF, text, office, LibreOffice or Google document; at most 20 MB) to a task, a feature or an epic (give task_id, feature_id or epic_id; defaults to the active task, then the active feature).',
+            'inputSchema' => ['type' => 'object', 'required' => ['path'],
+                'properties' => ['path' => ['type' => 'string', 'description' => 'Path of the file to attach, absolute or relative to cwd.'], 'task_id' => $idProp, 'feature_id' => $idProp, 'epic_id' => $idProp, 'cwd' => $cwdProp]]],
+
+        ['name' => 'attachment_download', 'description' => 'Save an attachment as a local file and return its path, so that it can be read (an image or PDF can be opened with the Read tool).',
+            'inputSchema' => ['type' => 'object', 'required' => ['attachment_id'],
+                'properties' => ['attachment_id' => ['type' => 'string'], 'directory' => ['type' => 'string', 'description' => 'Directory to save it in. Optional; defaults to a folder for the attachment under the system temporary directory.'], 'cwd' => $cwdProp]]],
+
+        ['name' => 'attachment_delete', 'description' => 'Delete an attachment and its file.',
+            'inputSchema' => ['type' => 'object', 'required' => ['attachment_id'], 'properties' => ['attachment_id' => ['type' => 'string'], 'cwd' => $cwdProp]]],
 
         ['name' => 'config_show', 'description' => 'Show resolved .task-manager config (token masked).',
             'inputSchema' => ['type' => 'object', 'properties' => ['cwd' => $cwdProp]]],
@@ -578,6 +664,42 @@ function tm_call_tool(string $name, array $args): array
 
         case 'automated_test_delete':
             return tm_http($cfg, 'DELETE', '/automated-tests/'.$args['automated_test_id']) + ['ok' => true];
+
+        case 'attachment_list':
+            [$kind, $id] = tm_attachment_target($cfg, $args);
+
+            return tm_http($cfg, 'GET', "/$kind/$id/attachments");
+
+        case 'attachment_add':
+            [$kind, $id] = tm_attachment_target($cfg, $args);
+            $file = $args['path'];
+            if (str_starts_with($file, '~/')) {
+                $file = (getenv('HOME') ?: '').substr($file, 1);
+            }
+            if (! str_starts_with($file, '/')) {
+                $file = rtrim((string) ($cwd ?? getcwd()), '/').'/'.$file;
+            }
+            if (! is_file($file) || ! is_readable($file)) {
+                throw new RuntimeException("No readable file at $file.");
+            }
+
+            return tm_http_upload($cfg, "/$kind/$id/attachments", $file, basename($file));
+
+        case 'attachment_download':
+            $attachmentId = $args['attachment_id'];
+            $info = tm_http($cfg, 'GET', "/attachments/$attachmentId")['data'] ?? [];
+            $directory = rtrim($args['directory'] ?? (sys_get_temp_dir().'/task-manager-attachments/'.$attachmentId), '/');
+            if (! is_dir($directory) && ! mkdir($directory, 0755, true) && ! is_dir($directory)) {
+                throw new RuntimeException("Cannot create $directory.");
+            }
+            $fileName = basename(str_replace('\\', '/', (string) ($info['name'] ?? ''))) ?: 'attachment';
+            $target = $directory.'/'.$fileName;
+            tm_http_download($cfg, "/attachments/$attachmentId/download", $target);
+
+            return ['ok' => true, 'path' => $target, 'name' => $fileName, 'mime_type' => $info['mime_type'] ?? null, 'size' => $info['size'] ?? filesize($target)];
+
+        case 'attachment_delete':
+            return tm_http($cfg, 'DELETE', '/attachments/'.$args['attachment_id']) + ['ok' => true];
 
         case 'config_show':
             $shown = $cfg;

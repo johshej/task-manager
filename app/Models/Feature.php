@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\HasAssignee;
+use App\Concerns\HasAttachments;
 use App\Concerns\InheritsTeamVisibility;
 use App\Enums\FeatureStatus;
 use App\Observers\FeatureObserver;
@@ -14,13 +15,15 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 
 #[ObservedBy(FeatureObserver::class)]
 #[Fillable(['epic_id', 'name', 'description', 'status', 'assigned_to', 'assigned_ai', 'order_index', 'tdd', 'ai_mode', 'environment'])]
 class Feature extends Model
 {
     /** @use HasFactory<FeatureFactory> */
-    use HasAssignee, HasFactory, HasUuids, InheritsTeamVisibility;
+    use HasAssignee, HasAttachments, HasFactory, HasUuids, InheritsTeamVisibility;
 
     protected function casts(): array
     {
@@ -68,5 +71,11 @@ class Feature extends Model
     protected static function teamVisibilityParent(): array
     {
         return [Epic::class, 'epic_id'];
+    }
+
+    /** @return array<class-string<Model>, QueryBuilder> */
+    protected function attachableDescendants(): array
+    {
+        return [Task::class => DB::table('tasks')->where('feature_id', $this->getKey())->select('id')];
     }
 }

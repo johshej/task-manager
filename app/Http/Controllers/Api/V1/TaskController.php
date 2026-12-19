@@ -21,6 +21,7 @@ class TaskController extends Controller
     {
         $tasks = $feature->tasks()
             ->with('latestHistory')
+            ->withCount('attachments')
             ->orderBy('order_index')
             ->get();
 
@@ -37,7 +38,7 @@ class TaskController extends Controller
 
     public function show(Task $task): TaskResource
     {
-        $task->load('latestHistory');
+        $task->load('latestHistory')->loadCount('attachments');
 
         return new TaskResource($task);
     }
